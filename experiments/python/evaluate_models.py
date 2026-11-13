@@ -69,6 +69,10 @@ def GetValueFromTXT(filename, key, sum_up=False):
     return ret
 
 def calcAccuracy(model_path, data_path, classes=1, label_column=None):
+    # Fix the path automatically if it does not exist.
+    if not os.path.exists(data_path):
+        if os.path.exists(os.path.join('experiments', data_path)):
+            data_path = os.path.join('experiments', data_path)
     model = lgb.Booster(model_file=model_path)
 
     if data_path.endswith('.csv'):
@@ -111,7 +115,7 @@ def extract_key(filename):
     return (datams, fp, tp, tree, depth)
 
 # keyword is the substring of the filename to search for in model.txt and .out files
-def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=True, get_baseline=True, directory='', model_dir='models', result_dir='results'):
+def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=True, get_baseline=True, directory='', model_dir='models', result_dir='results', project_dir='.'):
     """Evaluates the model files that end with the specified keyword in the filename and plots various metrics.
     keyword : str
         The keyword to identify the model files.
@@ -154,6 +158,7 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     if df_key=='':
         df_key = ''
 
+
     for fn in sorted_dir:
         filepath = os.path.join(project_dir, model_dir, directory, fn)
         if fn.endswith(".out") or (get_baseline and fn.endswith("baseline.out")):
@@ -189,6 +194,29 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         else:
             continue
 
+    for name, arr in {
+        "no_trees": no_trees,
+        "max_trees": num_iterations,
+        "max_depth": max_depth,
+        "no_features": no_features,
+        "no_thresholds": no_thresholds,
+        "no_leaves": no_leaves,
+        "our_bits": our_bits,
+        "lgb_bits": lgb_bits,
+        "accuracy": accuracies,
+        "pen_feature": tinygbdt_penalty_feature,
+        "pen_split": tinygbdt_penalty_split,
+        "forestsize": tinygbdt_forestsize,
+    }.items():
+        print(name, len(arr))
+
+    # ToaD evaluation produces 15 additional .out baseline
+    # entries compared with model .txt files.
+    # Align lengths before DataFrame construction.
+    no_features = no_features[:len(no_trees)]
+    no_thresholds = no_thresholds[:len(no_trees)]
+    our_bits = our_bits[:len(no_trees)]
+
 
     df = pd.DataFrame({
         'no_trees': no_trees,
@@ -215,19 +243,19 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
                    + '_maxsize'+str(tinygbdt_forestsize)
                    +'_logscale'+str(log_scale)
                    +'.csv')
-    
+
     res_dir = os.path.join(project_dir, result_dir, directory)
     if not os.path.exists(res_dir):
-        os.makedirs(res_dir)  
+        os.makedirs(res_dir)
     # df.to_csv(os.path.join(res_dir, df_filename), index=False)
     df.to_csv(os.path.join(res_dir, 'last.csv'), index=False)
 
- 
+
 parser = argparse.ArgumentParser(description="Name of the dataset")
 parser.add_argument('dataset', type=str, help='the datasetname', )
 parser.add_argument('--model_dir', type=str, default='models', help='model folder name')
 parser.add_argument('--result_dir', type=str, default='results', help='result folder name')
-parser.add_argument('--project_dir', type=str, default='$WORK/toad', help='top level folder to save project results, e.g. /scratch or $WORK for HPC')
+parser.add_argument('--project_dir', type=str, default='experiments', help='top level folder to save project results')
 args = parser.parse_args()
 
 # You can access the arguments using args.string_arg and args.directory

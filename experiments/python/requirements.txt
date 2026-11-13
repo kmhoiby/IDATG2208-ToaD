@@ -2,3 +2,6 @@ wget
 ucimlrepo
 matplotlib
 lightgbm
+scikit-learn
+numpy
+pandas

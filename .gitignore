@@ -477,3 +477,6 @@ experiments/Output/*
 experiments/plots/*
 experiments/models/*
 experiments/data/*
+
+# Exclude the local python environment
+.venv-run/
