@@ -5,6 +5,7 @@
 
 ROOT="$(pwd)"
 dataset="$2"
+seed="${5:-42}"
 
 # ---------------------------------------------------------------------------
 # Find the LightGBM binary (as given, relative to repo root, or relative to experiments/)
@@ -38,14 +39,39 @@ if [ -z "$BASE_PY" ]; then
     echo "No working Python found. Install Python 3 first."
     exit 1
 fi
+VENV="$ROOT/.venv-run"
+if [ ! -d "$VENV" ]; then
+    echo "Creating virtual environment (.venv-run)..."
+    "$BASE_PY" -m venv "$VENV" || {
+        echo "Could not create venv. On Ubuntu/WSL run: sudo apt install -y python3-venv python3-pip"
+        exit 1
+    }
+fi
 
+# Linux/Mac: bin/python, Windows: Scripts/python.exe
+if [ -x "$VENV/bin/python" ]; then
+    PY="$VENV/bin/python"
+elif [ -x "$VENV/Scripts/python.exe" ]; then
+    PY="$VENV/Scripts/python.exe"
+else
+    echo "No valid python executable in $VENV"
+    exit 1
+fi
+
+"$PY" -m pip install -r experiments/python/requirements.txt || { echo "pip install failed"; exit 1; }
 cd "$ROOT/experiments" || exit 1
 
 # Local folders for Windows/local
-model_dir="models"
-mkdir -p $model_dir
+model_dir="models/seed_${seed}"
+mkdir -p "$model_dir"
 
-data_dir="data"
+data_dir="data/seed_${seed}"
+# Prepare the selected dataset before training
+"$PY" python/get_dataset.py \
+    --directory "$ROOT/experiments/data" \
+    --dataset "$dataset" \
+    --seed "$seed" \
+    || { echo "Dataset preparation failed"; exit 1; }
 
 if [ -z "$3" ]; then
     start=-4
@@ -75,7 +101,7 @@ else
 fi
 
 # Arguments shared by every training run
-COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test"
+COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test seed=$seed"
 
 echo "$dataset"
 mkdir -p $model_dir/${dataset}
@@ -127,28 +153,12 @@ echo "Training done! Starting evaluation"
 # ---------------------------------------------------------------------------
 cd "$ROOT" || exit 1
 
-VENV="$ROOT/.venv-run"
-if [ ! -d "$VENV" ]; then
-    echo "Creating virtual environment (.venv-run)..."
-    "$BASE_PY" -m venv "$VENV" || {
-        echo "Could not create venv. On Ubuntu/WSL run: sudo apt install -y python3-venv python3-pip"
-        exit 1
-    }
-fi
 
-# Linux/Mac: bin/python, Windows: Scripts/python.exe
-if [ -x "$VENV/bin/python" ]; then
-    PY="$VENV/bin/python"
-elif [ -x "$VENV/Scripts/python.exe" ]; then
-    PY="$VENV/Scripts/python.exe"
-else
-    echo "No valid python executable in $VENV"
-    exit 1
-fi
-
-"$PY" -m pip install -r experiments/python/requirements.txt || { echo "pip install failed"; exit 1; }
 
 # Run from the repo root: evaluate_models.py defaults to --project_dir experiments
-"$PY" experiments/python/evaluate_models.py "$dataset" || { echo "Evaluation failed"; exit 1; }
+"$PY" experiments/python/evaluate_models.py "$dataset" \
+    --model_dir "models/seed_${seed}" \
+    --result_dir "results/seed_${seed}" \
+    || { echo "Evaluation failed"; exit 1; }
 
 echo "Done! Check results in experiments/results/$dataset"
