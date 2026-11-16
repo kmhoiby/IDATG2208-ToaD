@@ -23,3 +23,23 @@ We recommend to use some high performance computing resources if available to op
 From the **repository root**, run the unified task script with your LightGBM binary path and dataset name:
 ```bash
 ./run_task.sh "../Release/lightgbm.exe" california_housing
+```
+
+
+### Running experiments with five seeds
+
+The script `run_seeds.sh` runs the experiments using seeds 42, 43, 44, 45, and 46.
+
+Run from the repository root:
+
+```bash
+bash run_seeds.sh ./lightgbm covtype
+```
+For California Housing:
+
+```bash
+bash run_seeds.sh ./lightgbm california_housing
+```
+
+
+Each seed uses a separate 80/20 train-test split. Models and evaluation results are stored in separate seed-specific directories. 
