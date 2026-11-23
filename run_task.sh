@@ -101,7 +101,7 @@ else
 fi
 
 # Arguments shared by every training run
-COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test seed=$seed"
+COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test seed=$seed num_threads=8"
 
 
 # Train a model only if it has not already completed successfully.
