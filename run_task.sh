@@ -103,6 +103,36 @@ fi
 # Arguments shared by every training run
 COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test seed=$seed"
 
+
+# Train a model only if it has not already completed successfully.
+train_if_needed() {
+    local model_file="$1"
+    local log_file="$2"
+    shift 2
+
+    if [ -s "$model_file" ] &&
+       [ -f "$log_file" ] &&
+       grep -Fq "Finished training" "$log_file"; then
+        echo "Skipping completed model: $model_file"
+        return 0
+    fi
+
+    # Remove incomplete output before retrying.
+    rm -f -- "$model_file"
+
+    if "$LGBM" "$@" > "$log_file" 2>&1 &&
+       [ -s "$model_file" ] &&
+       grep -Fq "Finished training" "$log_file"; then
+        echo "Training completed: $model_file"
+        return 0
+    fi
+
+    echo "ERROR: Training failed: $model_file"
+    echo "Check log: $log_file"
+    return 1
+}
+
+
 echo "$dataset"
 mkdir -p $model_dir/${dataset}
 # Plain LightGBM baseline goes in its own folder so evaluate_models.py does not mix it with the ToaD runs
@@ -113,34 +143,83 @@ for tree in 16 32 64 128 256; do
         tp=0
         fp=0
         # Plain LightGBM (no ToaD penalties/forest size)
-        if "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=0 output_model=$model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.out; then
+        baseline_file="$model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.txt"
+        baseline_log="${baseline_file%.txt}.out"
+
+        if train_if_needed "$baseline_file" "$baseline_log" \
+            $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=0 output_model="$baseline_file"; then
             echo "Training baseline trees $tree depth $depth complete"
         else
             echo "Training baseline trees $tree depth $depth failed / not complete"
+            exit 1
         fi
+
+
         # ToaD without penalties
-        if "$LGBM" $COMMON tinygbdt_forestsize=$ms max_depth=$depth num_trees=$tree output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out; then
-            echo "Training model fp $fp tp $tp trees $tree depth $depth complete"
+        toad_file="$model_dir/${dataset}/data-${dataset}ms-$ms-fp-0-tp-0-tree-${tree}-depth-${depth}.txt"
+        toad_log="$model_dir/${dataset}/data-${dataset}-ms-$ms-fp-0-tp-0-tree-${tree}-depth-${depth}.out"
+
+        if train_if_needed "$toad_file" "$toad_log" \
+            $COMMON tinygbdt_forestsize=$ms max_depth=$depth num_trees=$tree \
+            tinygbdt_penalty_feature=0 tinygbdt_penalty_split=0 \
+            output_model="$toad_file"; then
+            echo "Training ToaD trees $tree depth $depth complete"
         else
-            echo "Training model fp $fp tp $tp failed / not complete"
+            echo "Training ToaD trees $tree depth $depth failed"
+            exit 1
         fi
+
         for i in $(seq $start $step 4); do
             for j in $(seq $start $step 4); do
                 fp=$("$BASE_PY" -c "print(float(2**$i))" )
                 tp=$("$BASE_PY" -c "print(float(2**$j))" )
-                if "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out; then
+
+                # ToaD with feature and split penalties
+                toad_file="$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt"
+                toad_log="$model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out"
+
+                if train_if_needed "$toad_file" "$toad_log" \
+                    $COMMON max_depth=$depth num_trees=$tree \
+                    tinygbdt_forestsize=$ms \
+                    tinygbdt_penalty_split=$tp \
+                    tinygbdt_penalty_feature=$fp \
+                    output_model="$toad_file"; then
                     echo "Training model fp $fp tp $tp trees $tree depth $depth complete"
                 else
-                    echo "Training model fp $fp tp $tp failed / not complete"
+                    echo "Training model fp $fp tp $tp failed"
+                    exit 1
                 fi
-                if [ $i -eq $start ]; then
+
+
+                if [ "$i" -eq "$start" ]; then
                     fp=0
-                    "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out;
+
+                    toad_file="$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt"
+                    toad_log="$model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out"
+
+                    train_if_needed "$toad_file" "$toad_log" \
+                        $COMMON max_depth=$depth num_trees=$tree \
+                        tinygbdt_forestsize=$ms \
+                        tinygbdt_penalty_split=$tp \
+                        tinygbdt_penalty_feature=$fp \
+                        output_model="$toad_file" || exit 1
                 fi
-                if [ $j -eq $start ]; then
+
+
+                if [ "$j" -eq "$start" ]; then
                     tp=0
-                    "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out;
+
+                    toad_file="$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt"
+                    toad_log="$model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out"
+
+                    train_if_needed "$toad_file" "$toad_log" \
+                        $COMMON max_depth=$depth num_trees=$tree \
+                        tinygbdt_forestsize=$ms \
+                        tinygbdt_penalty_split=$tp \
+                        tinygbdt_penalty_feature=$fp \
+                        output_model="$toad_file" || exit 1
                 fi
+
             done
         done
     done
