@@ -113,7 +113,7 @@ for tree in 16 32 64 128 256; do
         tp=0
         fp=0
         # Plain LightGBM (no ToaD penalties/forest size)
-        if "$LGBM" $COMMON max_depth=$depth num_trees=$tree output_model=$model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.out; then
+        if "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=0 output_model=$model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.out; then
             echo "Training baseline trees $tree depth $depth complete"
         else
             echo "Training baseline trees $tree depth $depth failed / not complete"
