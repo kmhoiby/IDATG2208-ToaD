@@ -1,4 +1,5 @@
 import os
+import tempfile
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -135,9 +136,18 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     str
         The filename of the saved DataFrame in CSV format.
     """
-    sorted_dir = sorted(os.listdir(os.path.join(project_dir, model_dir, directory)), key=extract_key)#, float("0."+x.split(".")[2])))
+    model_path = os.path.join(project_dir, model_dir, directory)
+
+    # Process model files only. Each model will be matched with its own log.
+    sorted_dir = sorted(
+        [f for f in os.listdir(model_path) if f.endswith(".txt")],
+        key=extract_key
+    )
     setting_value = []
     accuracies = []
+    auc_scores = []
+    mse_scores = []
+    r2_scores = []
     logloss = []
     rmse = []
     no_features = []
@@ -159,14 +169,40 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         df_key = ''
 
 
+
     for fn in sorted_dir:
-        filepath = os.path.join(project_dir, model_dir, directory, fn)
-        if fn.endswith(".out") or (get_baseline and fn.endswith("baseline.out")):
-            logloss.append(GetValueFromOut(filepath, 'logloss'))
-            rmse.append(GetValueFromOut(filepath, 'rmse'))
-            no_features.append(GetValueFromOut(filepath, '#features'))
-            no_thresholds.append(GetValueFromOut(filepath, '#thresholds'))
-            our_bits.append(GetValueFromOutBits(filepath))
+        filepath = os.path.join(model_path, fn)
+
+         # Match each model with its training log.
+        if directory.endswith("-baseline"):
+            log_name = fn.removesuffix(".txt") + ".out"
+        else:
+            log_name = fn.replace(
+                f"data-{directory}ms-",
+                f"data-{directory}-ms-",
+                1
+            ).removesuffix(".txt") + ".out"
+
+        log_path = os.path.join(model_path, log_name)
+
+        if not os.path.isfile(log_path):
+            raise FileNotFoundError(
+                f"Missing training log for {fn}: {log_path}"
+            )
+
+        if not os.path.isfile(filepath):
+            raise FileNotFoundError(f"Missing model: {filepath}")
+
+        with open(log_path, "r") as log:
+            if "Finished training" not in log.read():
+                raise RuntimeError(f"Incomplete training: {log_path}")
+
+        logloss.append(GetValueFromOut(log_path, 'logloss'))
+        rmse.append(GetValueFromOut(log_path, 'rmse'))
+        no_features.append(GetValueFromOut(log_path, '#features'))
+        no_thresholds.append(GetValueFromOut(log_path, '#thresholds'))
+        our_bits.append(GetValueFromOutBits(log_path))
+
         if fn.endswith(".txt") or (get_baseline and fn.endswith("baseline.txt")):
             no_trees.append(GetValueFromTXT(filepath, 'Tree')+1)
             setting_value.append(GetValueFromTXT(filepath, keyword))
@@ -188,8 +224,19 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
             elif objective == 'binary':
                 accuracy, roc = calcAccuracy(filepath, valid_data, classes=num_classes)
             elif objective == 'regression':
-                rmse_py, accuracy = calcAccuracy(filepath, valid_data, classes=0, label_column=label_column)
+                mse, r2 = calcAccuracy(filepath, valid_data, classes=0, label_column=label_column)
+                accuracy = r2
             accuracies.append(accuracy)
+
+            if objective in ('binary', 'multiclass'):
+                auc_scores.append(roc)
+                mse_scores.append(np.nan)
+                r2_scores.append(np.nan)
+            elif objective == 'regression':
+                auc_scores.append(np.nan)
+                mse_scores.append(mse)
+                r2_scores.append(r2)
+
             data = GetValueFromTXT(filepath, 'data')
         else:
             continue
@@ -210,12 +257,7 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     }.items():
         print(name, len(arr))
 
-    # ToaD evaluation produces 15 additional .out baseline
-    # entries compared with model .txt files.
-    # Align lengths before DataFrame construction.
-    no_features = no_features[:len(no_trees)]
-    no_thresholds = no_thresholds[:len(no_trees)]
-    our_bits = our_bits[:len(no_trees)]
+
 
 
     df = pd.DataFrame({
@@ -228,6 +270,9 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         'our_bits': our_bits,
         'lgb_bits': lgb_bits,
         'accuracy': accuracies,
+        'auc': auc_scores,
+        'mse': mse_scores,
+        'r2': r2_scores,
         'tinygbdt_penalty_feature': tinygbdt_penalty_feature,
         'tinygbdt_penalty_split': tinygbdt_penalty_split,
 	'tinygbdt_forestsize': tinygbdt_forestsize
@@ -248,7 +293,23 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     if not os.path.exists(res_dir):
         os.makedirs(res_dir)
     # df.to_csv(os.path.join(res_dir, df_filename), index=False)
-    df.to_csv(os.path.join(res_dir, 'last.csv'), index=False)
+    # Write to a temporary file before replacing the final CSV.
+    output_file = os.path.join(res_dir, 'last.csv')
+
+    with tempfile.NamedTemporaryFile(
+        mode='w',
+        suffix='.csv',
+        dir=res_dir,
+        delete=False
+    ) as tmp:
+        temp_file = tmp.name
+
+    try:
+        df.to_csv(temp_file, index=False)
+        os.replace(temp_file, output_file)
+    finally:
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
 
 
 parser = argparse.ArgumentParser(description="Name of the dataset")

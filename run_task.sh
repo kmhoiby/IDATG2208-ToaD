@@ -235,9 +235,16 @@ cd "$ROOT" || exit 1
 
 
 # Run from the repo root: evaluate_models.py defaults to --project_dir experiments
+# Evaluate ToaD models
 "$PY" experiments/python/evaluate_models.py "$dataset" \
     --model_dir "models/seed_${seed}" \
     --result_dir "results/seed_${seed}" \
-    || { echo "Evaluation failed"; exit 1; }
+    || { echo "ToaD evaluation failed"; exit 1; }
 
-echo "Done! Check results in experiments/results/$dataset"
+# Evaluate plain LightGBM baseline models
+"$PY" experiments/python/evaluate_models.py "${dataset}-baseline" \
+    --model_dir "models/seed_${seed}" \
+    --result_dir "results/seed_${seed}" \
+    || { echo "Baseline evaluation failed"; exit 1; }
+
+echo "Evaluation completed for seed $seed"
