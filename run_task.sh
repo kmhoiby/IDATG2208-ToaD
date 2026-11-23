@@ -206,8 +206,9 @@ for tree in 16 32 64 128 256; do
                 fi
 
 
-                if [ "$j" -eq "$start" ]; then
-                    tp=0
+              if [ "$j" -eq "$start" ]; then
+                fp=$("$BASE_PY" -c "print(float(2**$i))")
+                tp=0
 
                     toad_file="$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt"
                     toad_log="$model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out"
