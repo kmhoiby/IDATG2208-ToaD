@@ -47,13 +47,13 @@ mkdir -p $model_dir
 
 data_dir="data"
 
-if [ -z "$3" ]; then
+if [ -z "${3:-}" ]; then
     start=-4
 else
     start="$3"
 fi
 
-if [ -z "$4" ]; then
+if [ -z "${4:-}" ]; then
     step=2
 else
     step="$4"
@@ -87,33 +87,37 @@ for tree in 16 32 64 128 256; do
         tp=0
         fp=0
         # Plain LightGBM (no ToaD penalties/forest size)
-        if "$LGBM" $COMMON max_depth=$depth num_trees=$tree output_model=$model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.out; then
+        if "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=0 tinygbdt_penalty_feature=0 tinygbdt_penalty_split=0 output_model=$model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}-baseline/data-${dataset}-baseline-tree-${tree}-depth-${depth}.out; then
             echo "Training baseline trees $tree depth $depth complete"
         else
             echo "Training baseline trees $tree depth $depth failed / not complete"
+            exit 1
         fi
         # ToaD without penalties
         if "$LGBM" $COMMON tinygbdt_forestsize=$ms max_depth=$depth num_trees=$tree output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out; then
             echo "Training model fp $fp tp $tp trees $tree depth $depth complete"
         else
             echo "Training model fp $fp tp $tp failed / not complete"
+            exit 1
         fi
         for i in $(seq $start $step 4); do
             for j in $(seq $start $step 4); do
-                fp=$("$BASE_PY" -c "print(float(2**$i))" )
-                tp=$("$BASE_PY" -c "print(float(2**$j))" )
+                fp=$("$BASE_PY" -c "print(float(2**$i))" ) || exit 1
+                tp=$("$BASE_PY" -c "print(float(2**$j))" ) || exit 1
                 if "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out; then
                     echo "Training model fp $fp tp $tp trees $tree depth $depth complete"
                 else
                     echo "Training model fp $fp tp $tp failed / not complete"
+                    exit 1
                 fi
                 if [ $i -eq $start ]; then
                     fp=0
-                    "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out;
+                    "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out || exit 1
                 fi
                 if [ $j -eq $start ]; then
+                    fp=$("$BASE_PY" -c "print(float(2**$i))") || exit 1
                     tp=0
-                    "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out;
+                    "$LGBM" $COMMON max_depth=$depth num_trees=$tree tinygbdt_forestsize=$ms tinygbdt_penalty_split=$tp tinygbdt_penalty_feature=$fp output_model=$model_dir/${dataset}/data-${dataset}ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.txt > $model_dir/${dataset}/data-${dataset}-ms-$ms-fp-$fp-tp-$tp-tree-${tree}-depth-${depth}.out || exit 1
                 fi
             done
         done
