@@ -1,4 +1,5 @@
 import os
+import tempfile
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -59,14 +60,14 @@ def GetValueFromTXT(filename, key, sum_up=False):
     input = open(filename, "r")
     ret = 0.0
     for line in input.readlines():
-        if key + '=' in line:
+        if line.startswith(key + '='):
             if key == 'objective':
                 ret = line.split(key+'=')[-1]
             elif sum_up:
                 ret += float(line.split(key+'=')[-1])
             else:
                 ret = float(line.split(key+'=')[-1])
-        elif key + ': ' in line and key != 'num_leaves':
+        elif line.startswith('[' + key + ': ') and key != 'num_leaves':
             try:
                 ret = float(line.split(key+': ')[-1][:-2])
             except:
@@ -178,9 +179,11 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     tinygbdt_forestsize = []
     model_types = []
     rmse_values = []
+    mse_values = []
     r2_values = []
     roc_values = []
     memory_bits = []
+    seed_values = []
     num_classes = 0
     objective = ""
     data = ""
@@ -216,6 +219,13 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
 
         if not os.path.exists(out_filepath):
             raise FileNotFoundError(out_filepath)
+
+        # Verify that training completed successfully
+        with open(out_filepath, "r") as log:
+            if "Finished training" not in log.read():
+                raise RuntimeError(
+                    f"Incomplete training: {out_filepath}"
+                )
 
         logloss.append(GetValueFromOut(out_filepath, 'logloss'))
         rmse.append(GetValueFromOut(out_filepath, 'rmse'))
@@ -264,7 +274,9 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
             objective =  GetValueFromTXT(filepath, 'objective').strip()
             print(filepath)
             print(valid_data)
+            accuracy = np.nan
             rmse_py = np.nan
+            mse = np.nan
             r2 = np.nan
             roc = np.nan
 
@@ -279,20 +291,24 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
                 )
 
             elif objective == 'regression':
-                rmse_py, accuracy = calcAccuracy(
+                rmse_py, r2 = calcAccuracy(
                     filepath, valid_data,
                     classes=0,
                     label_column=label_column
                 )
-                r2 = accuracy
+                mse = rmse_py ** 2
 
             else:
                 raise ValueError(f"Unknown objective: {objective}")
 
             accuracies.append(accuracy)
             rmse_values.append(rmse_py)
+            mse_values.append(mse)
             r2_values.append(r2)
             roc_values.append(roc)
+            seed_values.append(
+                int(GetValueFromTXT(filepath, 'seed'))
+            )
             data = GetValueFromTXT(filepath, 'data')
         else:
             continue
@@ -312,9 +328,11 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         "forestsize": tinygbdt_forestsize,
         "model": model_types,
         "rmse": rmse_values,
+        "mse": mse_values,
         "r2": r2_values,
         "roc_auc": roc_values,
         "memory_bits": memory_bits,
+        "seed": seed_values,
     }.items():
         print(name, len(arr))
 
@@ -337,10 +355,35 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         # Additional columns for the portfolio project
         'model': model_types,
         'rmse': rmse_values,
+        'mse': mse_values,
         'r2': r2_values,
         'roc_auc': roc_values,
-        'memory_bits': memory_bits
+        'memory_bits': memory_bits,
+        'seed': seed_values
     })
+
+    # Verify that each model configuration is unique
+    configuration_columns = [
+        'seed',
+        'model',
+        'max_trees',
+        'max_depth',
+        'tinygbdt_penalty_feature',
+        'tinygbdt_penalty_split',
+        'tinygbdt_forestsize'
+    ]
+
+    duplicates = df.duplicated(
+        subset=configuration_columns,
+        keep=False
+    )
+
+    if duplicates.any():
+        raise ValueError(
+            "Duplicate model configurations found:\n"
+            + df.loc[duplicates, configuration_columns]
+            .to_string(index=False)
+        )
 
     df_filename = (keyword
                    +'_'+str(objective)
@@ -354,11 +397,27 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
                    +'.csv')
 
     res_dir = os.path.join(project_dir, result_dir, directory)
-    if not os.path.exists(res_dir):
-        os.makedirs(res_dir)
-    # df.to_csv(os.path.join(res_dir, df_filename), index=False)
-    df.to_csv(os.path.join(res_dir, 'task_e_results.csv'), index=False)
-    return os.path.join(res_dir, 'task_e_results.csv')
+    os.makedirs(res_dir, exist_ok=True)
+
+    output_file = os.path.join(res_dir, 'results.csv')
+
+    # Write to a temporary file before replacing the final CSV
+    with tempfile.NamedTemporaryFile(
+        mode='w',
+        suffix='.csv',
+        dir=res_dir,
+        delete=False
+    ) as tmp:
+        temp_file = tmp.name
+
+    try:
+        df.to_csv(temp_file, index=False)
+        os.replace(temp_file, output_file)
+    finally:
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
+
+    return output_file
 
 
 parser = argparse.ArgumentParser(description="Name of the dataset")
