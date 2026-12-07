@@ -6,9 +6,9 @@ import matplotlib.pyplot as plt
 
 
 ROOT = Path(__file__).resolve().parent
-FIGURES = ROOT / "figures"
+OUTPUT = ROOT / "figures" / "california_housing"
 
-FIGURES.mkdir(parents=True, exist_ok=True)
+OUTPUT.mkdir(parents=True, exist_ok=True)
 
 df = pd.read_csv(ROOT / "california_housing_combined.csv")
 
@@ -69,12 +69,12 @@ plt.grid(True, alpha=0.2)
 plt.tight_layout()
 
 plt.savefig(
-    FIGURES / "rmse_vs_memory.png",
+    OUTPUT / "rmse_vs_memory.png",
     dpi=300,
 )
 
 plt.savefig(
-    FIGURES / "rmse_vs_memory.pdf",
+    OUTPUT / "rmse_vs_memory.pdf",
 )
 
 plt.close()
@@ -82,4 +82,4 @@ plt.close()
 print("Model configurations:", len(summary))
 print("LightGBM configurations:", len(baseline))
 print("ToaD configurations:", len(toad))
-print("Figures saved to:", FIGURES)
+print("Figures saved to:", OUTPUT)

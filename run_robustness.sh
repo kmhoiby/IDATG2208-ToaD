@@ -13,29 +13,72 @@ experiment="$3"
 level="$4"
 seed="${5:-42}"
 
-# Validate arguments.
+
+# Validate the number of command-line arguments.
 if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
     echo "Usage: bash run_robustness.sh <lightgbm_binary> <dataset> <experiment> <level> [seed]"
+    echo ""
+    echo "Supported experiments and levels:"
+    echo "  noise_features:  4, 8, 16"
+    echo "  label_noise:     10, 20"
+    echo "  training_subset: 10, 25, 50"
+    echo ""
+    echo "Supported seeds: 42, 43, 44, 45, 46"
+    echo "  distribution_shift: control, shift"
     exit 1
 fi
+
 
 if [ "$dataset" != "california_housing" ]; then
     echo "Unsupported dataset: $dataset"
     exit 1
 fi
 
-if [ "$experiment" != "noise_features" ]; then
-    echo "Unsupported experiment: $experiment"
-    exit 1
-fi
 
-case "$level" in
-    4|8|16) ;;
+
+# Validate the experiment type and its supported levels.
+case "$experiment" in
+
+    noise_features)
+        # Supported numbers of irrelevant features.
+        if [[ "$level" != "4" && "$level" != "8" && "$level" != "16" ]]; then
+            echo "Invalid noise feature level. Use 4, 8, or 16."
+            exit 1
+        fi
+        ;;
+
+    label_noise)
+        # Supported percentages of corrupted training labels.
+        if [[ "$level" != "10" && "$level" != "20" ]]; then
+            echo "Invalid label noise level. Use 10 or 20."
+            exit 1
+        fi
+        ;;
+
+    training_subset)
+        # Supported percentages of retained training samples.
+        if [[ "$level" != "10" && "$level" != "25" && "$level" != "50" ]]; then
+            echo "Invalid training subset level. Use 10, 25, or 50."
+            exit 1
+        fi
+        ;;
+
+    distribution_shift)
+        if [[ "$level" != "control" && "$level" != "shift" ]]; then
+            echo "Invalid distribution shift mode. Use control or shift."
+            exit 1
+        fi
+        ;;
+
     *)
-        echo "Invalid number of noise features: $level"
+        # Reject unsupported robustness experiments.
+        echo "Unsupported experiment: $experiment"
         exit 1
         ;;
+
 esac
+
+
 
 case "$seed" in
     42|43|44|45|46) ;;
@@ -100,13 +143,45 @@ fi
 
 cd "$ROOT/experiments"
 
-# Prepare the robustness dataset.
+
+
+# Select the dataset generation argument for the experiment.
+case "$experiment" in
+
+    noise_features)
+        # Interpret the level as the number of irrelevant features.
+        level_arg="--n_noise"
+        ;;
+
+    label_noise)
+        # Interpret the level as the percentage of corrupted labels.
+        level_arg="--noise_pct"
+        ;;
+
+    training_subset)
+        # Interpret the level as the percentage of retained samples.
+        level_arg="--train_pct"
+        ;;
+
+    distribution_shift)
+        level_arg="--shift_mode"
+        ;;
+
+esac
+
+
+# Generate the robustness dataset using the selected experiment.
+# The original seed-specific dataset remains unchanged.
 "$PY" python/get_robustness_dataset.py \
     --directory "$ROOT/experiments/data" \
     --dataset "$dataset" \
     --experiment "$experiment" \
-    --n_noise "$level" \
-    --seed "$seed"
+    "$level_arg" "$level" \
+    --seed "$seed" || {
+        echo "Robustness dataset preparation failed."
+        exit 1
+    }
+
 
 # Separate directories for each scenario and seed.
 data_dir="data/robustness/$scenario/seed_${seed}"
