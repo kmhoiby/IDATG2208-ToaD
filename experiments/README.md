@@ -607,3 +607,245 @@ The results are descriptive and based on five random seeds. Standard deviations 
 Model memory measurements represent estimated model storage requirements, not measured runtime RAM consumption.
 
 The complete pipeline has not yet been independently reproduced from a fresh repository clone.
+
+## Uncertainty Analysis – California Housing
+
+### Experimental design
+
+Predictive uncertainty is evaluated using quantile regression with three independently trained models:
+
+- Lower quantile: alpha = 0.05.
+- Median quantile: alpha = 0.50.
+- Upper quantile: alpha = 0.95.
+
+The lower and upper quantiles define a nominal 90% prediction interval.
+
+The experiments reuse the original 80/20 training and test splits, five random seeds (42–46), three model configurations and five model variants defined in the robustness experiments.
+
+All quantile models use the quantile objective and quantile evaluation metric.
+
+The experimental grid consists of:
+
+- 5 random seeds.
+- 3 model configurations.
+- 5 model variants.
+- 3 quantiles.
+
+This produces 225 trained quantile models and 75 evaluated prediction interval configurations.
+
+### Running the uncertainty experiments
+
+The original reproduction datasets and Python environment must be available before running these experiments.
+
+Run the following commands from the repository root.
+
+For a single seed:
+
+```bash
+bash run_uncertainty.sh ./Release/lightgbm.exe california_housing 42
+```
+
+To train and evaluate all five seeds on Windows using Git Bash:
+
+```bash
+(
+    set -e
+
+    PY=".venv-run/Scripts/python.exe"
+    LGBM="./Release/lightgbm.exe"
+
+    for seed in 42 43 44 45 46; do
+        bash run_uncertainty.sh "$LGBM" california_housing "$seed"
+
+        "$PY" experiments/python/evaluate_uncertainty.py \
+            --seed "$seed"
+    done
+)
+```
+
+On Linux, adjust the executable path and use
+`.venv-run/bin/python` as the Python executable.
+
+The remaining Python commands assume that the project virtual environment is activated. Alternatively, invoke its Python executable directly.
+
+Completed training runs are skipped when the corresponding model files and completed training logs already exist. Existing models should only be reused when the datasets, parameters and implementation remain unchanged.
+
+### Evaluation metrics
+
+Prediction interval quality is evaluated using:
+
+- Empirical coverage and absolute coverage error.
+- Mean and median prediction interval width.
+- Lower-tail and upper-tail probabilities.
+- Pinball loss for each quantile.
+- Median prediction RMSE and MAE.
+- Bound crossing and quantile crossing rates.
+- Estimated interval and total model memory.
+
+Coverage is calculated as the proportion of test observations contained within the predicted lower and upper bounds.
+
+Crossed interval bounds are counted as uncovered observations. Interval widths are calculated using non-crossed bounds. Quantile predictions are not reordered or corrected after prediction.
+
+Interval memory is calculated as the sum of the lower and upper quantile model memory estimates. Total memory additionally includes the median quantile model.
+
+### Combining and visualising uncertainty results
+
+```bash
+python experiments/analysis/combine_uncertainty_results.py
+python experiments/analysis/plot_uncertainty.py
+```
+
+The combined results are saved to:
+
+`experiments/analysis/california_housing_uncertainty_combined.csv`
+
+The file contains 75 evaluated prediction interval configurations.
+
+The following figures are generated in PNG and PDF formats:
+
+- `coverage_vs_model_size`
+- `coverage_vs_interval_width`
+- `coverage_vs_memory`
+- `quantile_crossing`
+
+Figures are stored in:
+
+`experiments/analysis/figures/california_housing/`
+
+Results are summarised using the mean and standard deviation across five seeds.
+
+### Validation
+
+The evaluation scripts verify model parameters, prediction dimensions, finite predictions, quantile losses, memory estimates and the completeness of the experimental grid.
+
+Quantile leaf memory accounting can be checked using:
+
+```bash
+python experiments/validation/verify_quantile_leaf_memory.py
+```
+
+This diagnostic compares the logged leaf memory component against 32 bits per distinct saved leaf value.
+
+All 180 ToaD quantile models matched the logged leaf memory component exactly.
+
+The diagnostic results are saved to:
+
+`experiments/analysis/quantile_leaf_memory_diagnostic.csv`
+
+Additional smoke test validation scripts are available in `experiments/validation/`. These require the separately generated smoke test models.
+
+### Limitations
+
+- Prediction intervals are estimated using independently trained quantile models, which can produce quantile crossings.
+- Nominal 90% coverage does not guarantee empirical 90% coverage on unseen data.
+- No post-hoc interval calibration or crossing correction is applied.
+- Some penalised models terminate before reaching the requested maximum number of trees because no further valid splits are available.
+- Memory values are representation estimates rather than measured runtime memory consumption.
+- Leaf memory validation verifies one component of the ToaD memory estimate, not the complete compressed representation.
+- The selected penalty configurations were partly informed by previous experimental results.
+
+## Failure Diagnosis – California Housing
+
+### Experimental design
+
+The failure diagnosis investigates whether feature and threshold penalisation increase structural concentration and sensitivity to feature noise.
+
+The experiments reuse 75 existing regression models from the original five-seed reproduction experiments.
+
+The same three model configurations and five model variants as in the robustness experiments are used.
+
+No additional model training is required.
+
+### Feature and threshold concentration
+
+The saved tree structures are inspected to quantify feature usage and threshold reuse.
+
+The analysis includes:
+
+- Number of used features.
+- Feature split frequencies and gain importance.
+- Concentration of feature usage measured using the Herfindahl–Hirschman Index (HHI).
+- Number of unique feature-threshold pairs.
+- Threshold reuse rate.
+
+HHI is calculated as the sum of squared feature split proportions. Higher values indicate that splits are concentrated among fewer features.
+
+Threshold reuse is calculated as:
+
+`1 - (number of unique feature-threshold pairs / total number of splits)`
+
+Run the structural analysis from the repository root:
+
+```bash
+python experiments/analysis/analyze_feature_concentration.py
+```
+
+The analysis generates:
+
+| Output file | Rows |
+|---|---:|
+| `california_housing_feature_concentration.csv` | 75 |
+| `california_housing_feature_importance.csv` | 600 |
+
+Both files are stored in `experiments/analysis/`.
+
+### Controlled feature perturbation
+
+For each seed and model configuration, the features with the highest and lowest gain importance are selected using the corresponding standard LightGBM model.
+
+The unused LIBSVM feature column is excluded from feature selection. Features with zero gain importance remain eligible for selection as the least important feature.
+
+Gaussian noise is added to one selected test feature at a time, using three noise levels:
+
+- 0.1 times the training feature standard deviation.
+- 0.5 times the training feature standard deviation.
+- 1.0 times the training feature standard deviation.
+
+The same random noise direction is reused across noise levels. All five model variants within each seed and model configuration receive identical perturbed test data.
+
+The training data, target values and remaining test features are unchanged.
+
+Each of the 75 regression models is evaluated under six perturbation conditions, producing 450 perturbation evaluations.
+
+Sensitivity is measured using the relative RMSE change compared with the original clean test data:
+
+`RMSE change (%) = 100 * (perturbed RMSE - clean RMSE) / clean RMSE`
+
+Run the experiment using:
+
+```bash
+python experiments/analysis/evaluate_feature_perturbation.py
+```
+
+The results are saved to:
+
+`experiments/analysis/california_housing_feature_perturbation.csv`
+
+### Visualising failure diagnosis results
+
+```bash
+python experiments/analysis/plot_failure_diagnosis.py
+```
+
+The following figures are generated in PNG and PDF formats:
+
+- `feature_concentration`
+- `threshold_concentration`
+- `feature_perturbation`
+
+Figures are stored in:
+
+`experiments/analysis/figures/california_housing/`
+
+Error bars represent the standard deviation across five seeds.
+
+### Limitations
+
+- Structural concentration does not necessarily imply increased prediction sensitivity.
+- Only two selected features are perturbed per seed and model configuration.
+- Feature importance is based on the standard LightGBM reference model.
+- Synthetic Gaussian noise may produce unrealistic feature values.
+- Perturbations are applied to individual features rather than combinations of correlated features.
+- The number of trees and maximum depth vary jointly across model configurations.
+- The experiments do not isolate sensitivity to individual split thresholds.
+- The reported standard deviations are descriptive and do not establish statistical significance.
