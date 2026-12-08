@@ -203,6 +203,7 @@ else
     metric=rmse
 fi
 
+
 COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test seed=$seed num_threads=8"
 
 # Train only if the model has not already completed.
