@@ -70,7 +70,7 @@ for seed in "${SEEDS[@]}"; do
             "$seed"
 
         # Evaluate both final model configurations.
-        "$PY" experiments/python/evaluate_book_baseline_robustness.py \
+        "$PY" experiments/python/book_baseline/evaluate_book_baseline_robustness.py \
             --scenario "$scenario" \
             --seed "$seed"
 

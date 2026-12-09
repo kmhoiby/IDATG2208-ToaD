@@ -192,7 +192,7 @@ for depth in "${DEPTHS[@]}"; do
         early_stopping_min_delta=0
 
     # Select the best retained validation iteration.
-    "$PY" python/select_best_iteration.py \
+    "$PY" python/book_baseline/select_best_iteration.py \
         --model "$VALIDATION_MODEL" \
         --log "$VALIDATION_LOG" \
         --valid "$VALID_PATH" \

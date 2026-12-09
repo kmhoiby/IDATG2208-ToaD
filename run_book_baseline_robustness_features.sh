@@ -105,12 +105,12 @@ for seed in "${SEEDS[@]}"; do
         fi
 
         # Select the six highest-ranked features.
-        "$PY" python/select_book_baseline_robustness_features.py \
+        "$PY" python/book_baseline/select_book_baseline_robustness_features.py \
             --scenario "$scenario" \
             --seed "$seed"
 
         # Independently validate the selected datasets.
-        "$PY" validation/verify_book_baseline_robustness_features.py \
+        "$PY" validation/book_baseline/verify_book_baseline_robustness_features.py \
             --scenario "$scenario" \
             --seed "$seed"
 
