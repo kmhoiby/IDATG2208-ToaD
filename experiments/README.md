@@ -115,7 +115,9 @@ Existing models should only be reused when the dataset split, training configura
 
 ### Directory structure
 
-Datasets, models and evaluation results are stored in separate seed-specific directories.
+Datasets, trained models and individual evaluation results are stored in separate seed-specific directories. Additional experiments use dedicated subdirectories.
+
+The Python, validation and analysis scripts are organised by experiment type, while combined results and figures are organised by dataset and experiment type.
 
 ```text
 experiments/
@@ -123,24 +125,57 @@ experiments/
         seed_42/
             california_housing.train
             california_housing.test
+        robustness/
+        book_baseline/
     models/
         seed_42/
             california_housing/
             california_housing-baseline/
+        robustness/
+        uncertainty/
+        book_baseline/
     results/
         seed_42/
             california_housing/
                 results.csv
+        robustness/
+        uncertainty/
+        book_baseline/
     python/
         get_dataset.py
         evaluate_models.py
-        plot_results.py
+        robustness/
+        uncertainty/
+        book_baseline/
+    validation/
+        robustness/
+        uncertainty/
+        book_baseline/
     analysis/
-        combine_results.py
-        compare_penalties.py
+        baseline/
+        robustness/
+        uncertainty/
+        failure_diagnosis/
+        book_baseline/
+        results/
+            california_housing/
+                baseline/
+                robustness/
+                uncertainty/
+                failure_diagnosis/
+                book_baseline/
+        figures/
+            california_housing/
+                baseline/
+                robustness/
+                uncertainty/
+                failure_diagnosis/
+                book_baseline/
 ```
 
-The same structure is used for Covertype and the remaining seeds.
+The directory tree illustrates the California Housing experiments and omits individual scripts and files for readability.
+
+The original reproduction experiments use the same seed-specific structure for Covertype. Combined results are stored in the corresponding dataset-specific analysis directory.
 
 ### Evaluating existing models
 
@@ -178,31 +213,33 @@ These measurements represent estimated model storage requirements rather than me
 After completing the default experimental grid for all five seeds, combine the results using:
 
 ```bash
-python experiments/analysis/combine_results.py california_housing
+python experiments/analysis/baseline/combine_results.py california_housing
 ```
 
 For Covertype:
 
 ```bash
-python experiments/analysis/combine_results.py covtype
+python experiments/analysis/baseline/combine_results.py covtype
 ```
 
 The script verifies the expected seeds, model counts and parameter combinations before combining the results.
 
-The combined CSV files are stored in `experiments/analysis/`.
+The combined CSV files are stored in
+`experiments/analysis/results/<dataset>/baseline/`,
+where `<dataset>` is either `california_housing` or `covtype`.
 
 ### Comparing penalties
 
 To analyse the effect of feature and threshold penalties, run:
 
 ```bash
-python experiments/analysis/compare_penalties.py california_housing
+python experiments/analysis/baseline/compare_penalties.py california_housing
 ```
 
 For Covertype:
 
 ```bash
-python experiments/analysis/compare_penalties.py covtype
+python experiments/analysis/baseline/compare_penalties.py covtype
 ```
 
 ToaD models are compared with LightGBM baseline models using the same seed, number of trees and maximum depth.
@@ -455,17 +492,17 @@ The original five-seed reproduction results must be combined before generating t
 
 ```bash
 # Combine the original reproduction results.
-python experiments/analysis/combine_results.py california_housing
+python experiments/analysis/baseline/combine_results.py california_housing
 
 # Combine the robustness results.
-python experiments/analysis/combine_robustness_results.py
+python experiments/analysis/robustness/combine_robustness_results.py
 ```
 
 The robustness analysis verifies the expected model configurations, seeds, result counts and numerical values.
 
 The combined results are saved to:
 
-`experiments/analysis/california_housing_robustness_combined.csv`
+`experiments/analysis/results/california_housing/robustness/california_housing_robustness_combined.csv`
 
 The complete file contains 750 model results.
 
@@ -492,21 +529,22 @@ The following scripts generate figures from the combined experimental results.
 
 ```bash
 # Plot the five-seed reproduction results.
-python experiments/analysis/plot_rmse_memory.py
+python experiments/analysis/baseline/plot_rmse_memory.py
 
 # Plot the penalty compression-performance trade-off.
-python experiments/analysis/plot_compression_rmse.py
+python experiments/analysis/baseline/plot_compression_rmse.py
 
 # Isolate the effect of the compact model representation.
-python experiments/analysis/plot_housing_compact_representation.py
+python experiments/analysis/baseline/plot_housing_compact_representation.py
 
 # Plot all robustness experiments.
-python experiments/analysis/plot_robustness.py
+python experiments/analysis/robustness/plot_robustness.py
 ```
 
 The figures are saved in:
 
-`experiments/analysis/figures/california_housing/`
+- `experiments/analysis/figures/california_housing/baseline/`
+- `experiments/analysis/figures/california_housing/robustness/`
 
 Both PNG and PDF versions are generated.
 
@@ -558,7 +596,7 @@ The combined results were also checked to ensure that previously completed exper
 #### Running dataset validation
 
 The dataset inspection and validation scripts are located in
-`experiments/validation/`.
+`experiments/validation/robustness/`.
 
 The scripts require the corresponding original and robustness datasets
 to have been generated beforehand.
@@ -568,20 +606,20 @@ environment with the required dependencies installed.
 
 ```bash
 # Inspect the geographical distribution across five seeds.
-python experiments/validation/inspect_geographical_distribution.py
+python experiments/validation/robustness/inspect_geographical_distribution.py
 
 # Validate irrelevant noise features for seed 42.
-python experiments/validation/verify_robustness.py
+python experiments/validation/robustness/verify_robustness.py
 
 # Validate label noise for seed 42.
-python experiments/validation/verify_label_noise.py
+python experiments/validation/robustness/verify_label_noise.py
 
 # Validate reduced training datasets for seed 42.
-python experiments/validation/verify_training_subsets.py
+python experiments/validation/robustness/verify_training_subsets.py
 
 # Validate geographical distribution shift across all five seeds.
 for seed in 42 43 44 45 46; do
-    python experiments/validation/verify_distribution_shift.py "$seed" || break
+    python experiments/validation/robustness/verify_distribution_shift.py "$seed" || break
 done
 ```
 
@@ -607,3 +645,718 @@ The results are descriptive and based on five random seeds. Standard deviations 
 Model memory measurements represent estimated model storage requirements, not measured runtime RAM consumption.
 
 The complete pipeline has not yet been independently reproduced from a fresh repository clone.
+
+## Uncertainty Analysis – California Housing
+
+### Experimental design
+
+Predictive uncertainty is evaluated using quantile regression with three independently trained models:
+
+- Lower quantile: alpha = 0.05.
+- Median quantile: alpha = 0.50.
+- Upper quantile: alpha = 0.95.
+
+The lower and upper quantiles define a nominal 90% prediction interval.
+
+The experiments reuse the original 80/20 training and test splits, five random seeds (42–46), three model configurations and five model variants defined in the robustness experiments.
+
+All quantile models use the quantile objective and quantile evaluation metric.
+
+The experimental grid consists of:
+
+- 5 random seeds.
+- 3 model configurations.
+- 5 model variants.
+- 3 quantiles.
+
+This produces 225 trained quantile models and 75 evaluated prediction interval configurations.
+
+### Running the uncertainty experiments
+
+The original reproduction datasets and Python environment must be available before running these experiments.
+
+Run the following commands from the repository root.
+
+For a single seed:
+
+```bash
+bash run_uncertainty.sh ./Release/lightgbm.exe california_housing 42
+```
+
+To train and evaluate all five seeds on Windows using Git Bash:
+
+```bash
+(
+    set -e
+
+    PY=".venv-run/Scripts/python.exe"
+    LGBM="./Release/lightgbm.exe"
+
+    for seed in 42 43 44 45 46; do
+        bash run_uncertainty.sh "$LGBM" california_housing "$seed"
+
+        "$PY" experiments/python/uncertainty/evaluate_uncertainty.py \
+            --seed "$seed"
+    done
+)
+```
+
+On Linux, adjust the executable path and use
+`.venv-run/bin/python` as the Python executable.
+
+The remaining Python commands assume that the project virtual environment is activated. Alternatively, invoke its Python executable directly.
+
+Completed training runs are skipped when the corresponding model files and completed training logs already exist. Existing models should only be reused when the datasets, parameters and implementation remain unchanged.
+
+### Evaluation metrics
+
+Prediction interval quality is evaluated using:
+
+- Empirical coverage and absolute coverage error.
+- Mean and median prediction interval width.
+- Lower-tail and upper-tail probabilities.
+- Pinball loss for each quantile.
+- Median prediction RMSE and MAE.
+- Bound crossing and quantile crossing rates.
+- Estimated interval and total model memory.
+
+Coverage is calculated as the proportion of test observations contained within the predicted lower and upper bounds.
+
+Crossed interval bounds are counted as uncovered observations. Interval widths are calculated using non-crossed bounds. Quantile predictions are not reordered or corrected after prediction.
+
+Interval memory is calculated as the sum of the lower and upper quantile model memory estimates. Total memory additionally includes the median quantile model.
+
+### Combining and visualising uncertainty results
+
+```bash
+python experiments/analysis/uncertainty/combine_uncertainty_results.py
+python experiments/analysis/uncertainty/plot_uncertainty.py
+```
+
+The combined results are saved to:
+
+`experiments/analysis/results/california_housing/uncertainty/california_housing_uncertainty_combined.csv`
+
+The file contains 75 evaluated prediction interval configurations.
+
+The following figures are generated in PNG and PDF formats:
+
+- `coverage_vs_model_size`
+- `coverage_vs_interval_width`
+- `coverage_vs_memory`
+- `quantile_crossing`
+
+Figures are stored in:
+
+`experiments/analysis/figures/california_housing/uncertainty/`
+
+Results are summarised using the mean and standard deviation across five seeds.
+
+### Validation
+
+The evaluation scripts verify model parameters, prediction dimensions, finite predictions, quantile losses, memory estimates and the completeness of the experimental grid.
+
+Quantile leaf memory accounting can be checked using:
+
+```bash
+python experiments/validation/uncertainty/verify_quantile_leaf_memory.py
+```
+
+This diagnostic compares the logged leaf memory component against 32 bits per distinct saved leaf value.
+
+All 180 ToaD quantile models matched the logged leaf memory component exactly.
+
+The diagnostic results are saved to:
+
+`experiments/analysis/results/california_housing/uncertainty/quantile_leaf_memory_diagnostic.csv`
+
+Additional smoke test validation scripts are available in
+`experiments/validation/uncertainty/`.
+These require the separately generated smoke test models.
+
+### Limitations
+
+- Prediction intervals are estimated using independently trained quantile models, which can produce quantile crossings.
+- Nominal 90% coverage does not guarantee empirical 90% coverage on unseen data.
+- No post-hoc interval calibration or crossing correction is applied.
+- Some penalised models terminate before reaching the requested maximum number of trees because no further valid splits are available.
+- Memory values are representation estimates rather than measured runtime memory consumption.
+- Leaf memory validation verifies one component of the ToaD memory estimate, not the complete compressed representation.
+- The selected penalty configurations were partly informed by previous experimental results.
+
+## Failure Diagnosis – California Housing
+
+### Experimental design
+
+The failure diagnosis investigates whether feature and threshold penalisation increase structural concentration and sensitivity to feature noise.
+
+The experiments reuse 75 existing regression models from the original five-seed reproduction experiments.
+
+The same three model configurations and five model variants as in the robustness experiments are used.
+
+No additional model training is required.
+
+### Feature and threshold concentration
+
+The saved tree structures are inspected to quantify feature usage and threshold reuse.
+
+The analysis includes:
+
+- Number of used features.
+- Feature split frequencies and gain importance.
+- Concentration of feature usage measured using the Herfindahl–Hirschman Index (HHI).
+- Number of unique feature-threshold pairs.
+- Threshold reuse rate.
+
+HHI is calculated as the sum of squared feature split proportions. Higher values indicate that splits are concentrated among fewer features.
+
+Threshold reuse is calculated as:
+
+`1 - (number of unique feature-threshold pairs / total number of splits)`
+
+Run the structural analysis from the repository root:
+
+```bash
+python experiments/analysis/failure_diagnosis/analyze_feature_concentration.py
+```
+
+The analysis generates:
+
+| Output file | Rows |
+|---|---:|
+| `california_housing_feature_concentration.csv` | 75 |
+| `california_housing_feature_importance.csv` | 600 |
+
+Both files are stored in
+`experiments/analysis/results/california_housing/failure_diagnosis/`.
+
+### Controlled feature perturbation
+
+For each seed and model configuration, the features with the highest and lowest gain importance are selected using the corresponding standard LightGBM model.
+
+The unused LIBSVM feature column is excluded from feature selection. Features with zero gain importance remain eligible for selection as the least important feature.
+
+Gaussian noise is added to one selected test feature at a time, using three noise levels:
+
+- 0.1 times the training feature standard deviation.
+- 0.5 times the training feature standard deviation.
+- 1.0 times the training feature standard deviation.
+
+The same random noise direction is reused across noise levels. All five model variants within each seed and model configuration receive identical perturbed test data.
+
+The training data, target values and remaining test features are unchanged.
+
+Each of the 75 regression models is evaluated under six perturbation conditions, producing 450 perturbation evaluations.
+
+Sensitivity is measured using the relative RMSE change compared with the original clean test data:
+
+`RMSE change (%) = 100 * (perturbed RMSE - clean RMSE) / clean RMSE`
+
+Run the experiment using:
+
+```bash
+python experiments/analysis/failure_diagnosis/evaluate_feature_perturbation.py
+```
+
+The results are saved to:
+
+`experiments/analysis/results/california_housing/failure_diagnosis/california_housing_feature_perturbation.csv`
+
+### Visualising failure diagnosis results
+
+```bash
+python experiments/analysis/failure_diagnosis/plot_failure_diagnosis.py
+```
+
+The following figures are generated in PNG and PDF formats:
+
+- `feature_concentration`
+- `threshold_concentration`
+- `feature_perturbation`
+
+Figures are stored in:
+
+`experiments/analysis/figures/california_housing/failure_diagnosis/`
+
+Error bars represent the standard deviation across five seeds.
+
+### Limitations
+
+- Structural concentration does not necessarily imply increased prediction sensitivity.
+- Only two selected features are perturbed per seed and model configuration.
+- Feature importance is based on the standard LightGBM reference model.
+- Synthetic Gaussian noise may produce unrealistic feature values.
+- Perturbations are applied to individual features rather than combinations of correlated features.
+- The number of trees and maximum depth vary jointly across model configurations.
+- The experiments do not isolate sensitivity to individual split thresholds.
+- The reported standard deviations are descriptive and do not establish statistical significance.
+
+## Book-based compression baseline (Task B)
+
+The California Housing book-based baseline investigates conventional gradient boosting techniques for reducing model complexity without using the ToaD-specific penalties or compact model representation.
+
+The experiments use the same LightGBM fork, original dataset splits and five random seeds as the reproduction experiments.
+
+The investigated techniques are:
+
+- Shrinkage through reduced learning rates.
+- Shallower decision trees.
+- Gain-based feature selection.
+- Validation-based early stopping and iteration selection.
+
+### Training and validation split
+
+The original training dataset is divided into an inner training set and a validation set using an 80/20 split.
+
+| Dataset partition | Samples |
+|---|---:|
+| Inner training set | 13,209 |
+| Validation set | 3,303 |
+| Full original training set | 16,512 |
+| Original test set | 4,128 |
+
+The original test set remains unchanged and is not used for feature ranking or iteration selection.
+
+The split is deterministic for each seed. Training and validation indices are saved to support independent verification.
+
+### Feature selection
+
+A separate standard LightGBM reference model is trained for each seed using only the inner training set.
+
+| Parameter | Value |
+|---|---|
+| Number of trees | 128 |
+| Maximum depth | 4 |
+| Learning rate | 0.1 |
+| Importance measure | Gain |
+| Feature penalty | 0 |
+| Threshold penalty | 0 |
+| Forest memory constraint | Disabled |
+
+Features are ranked by total split gain. The unused LIBSVM feature column is excluded from the ranking.
+
+The four, six or eight highest-ranked features are retained. The selected feature subsets are applied consistently to the inner training, validation, full training and test datasets.
+
+Feature rankings, selected feature indices, feature names and retained gain are saved as JSON metadata.
+
+### Experimental grid
+
+| Parameter | Values |
+|---|---|
+| Learning rate | 0.01, 0.05, 0.1 |
+| Maximum depth | 2, 4 |
+| Number of selected features | 4, 6, 8 |
+| Maximum number of trees | 256 |
+| Early stopping patience | 20 |
+| Early stopping minimum delta | 0 |
+| Random seeds | 42, 43, 44, 45, 46 |
+| Number of threads | 8 |
+
+The grid contains 18 configurations per seed and 90 configurations across five seeds.
+
+All ToaD penalties and the forest memory constraint are disabled.
+
+### Two-stage training procedure
+
+Each configuration is trained in two stages:
+
+1. Train on the inner training set using the validation set for early stopping and iteration selection.
+2. Retrain on the full original training set using the selected feature subset and best validation iteration.
+
+The best validation iteration is selected even when the early stopping patience is not exhausted before reaching the maximum number of trees.
+
+The final model is evaluated on the original test set. Early stopping is disabled during final model refitting.
+
+The complete clean book baseline experiment requires five feature-ranking models, 90 validation models and 90 final models, corresponding to 185 training runs.
+
+### Evaluation and memory estimation
+
+Final models are evaluated using RMSE, MSE and R².
+
+Model memory is estimated using the same conventional LightGBM memory accounting as in the original reproduction experiments:
+
+`128 * (number of leaves - 1) + 32 * number of leaves`
+
+The memory estimates are summed across all trees in the final model.
+
+Feature-ranking and validation models are not included in the final model memory estimate because they are not required for prediction after training.
+
+The evaluation also records the selected validation iteration, actual number of trees, selected features, retained gain and whether early stopping was triggered.
+
+### Running the clean book baseline experiments
+
+The original California Housing datasets must first be generated for all five seeds. The Python environment and required dependencies must also be available.
+
+The following commands are intended for Windows using Git Bash and should be executed from the repository root. On Linux, adjust the executable and Python environment paths accordingly.
+
+#### Step 1 – Prepare training and validation datasets
+
+```bash
+(
+    set -e
+
+    PY=".venv-run/Scripts/python.exe"
+
+    for seed in 42 43 44 45 46; do
+        "$PY" experiments/python/book_baseline/get_book_baseline_dataset.py \
+            --dataset california_housing \
+            --seed "$seed"
+
+        "$PY" experiments/validation/book_baseline/verify_book_baseline_dataset.py \
+            --seed "$seed"
+    done
+)
+```
+
+The prepared datasets are stored in:
+
+`experiments/data/book_baseline/seed_<seed>/`
+
+#### Step 2 – Train feature-ranking reference models
+
+```bash
+(
+    set -e
+
+    cd experiments
+
+    LGBM="../Release/lightgbm.exe"
+
+    for seed in 42 43 44 45 46; do
+        data_dir="data/book_baseline/seed_$seed"
+        model_dir="models/book_baseline/seed_$seed/feature_ranking"
+
+        mkdir -p "$model_dir"
+
+        # Reuse completed reference models.
+        if [[ -s "$model_dir/reference.txt" ]] &&
+            grep -Fq "Finished training" "$model_dir/reference.out"
+        then
+            echo "Skipping completed reference model for seed $seed"
+            continue
+        fi
+
+        # Train using only the inner training dataset.
+        "$LGBM" \
+            config=train.conf \
+            objective=regression \
+            metric=rmse \
+            train_data="$data_dir/california_housing.train" \
+            valid_data="" \
+            num_iterations=128 \
+            max_depth=4 \
+            learning_rate=0.1 \
+            early_stopping_round=0 \
+            saved_feature_importance_type=1 \
+            tinygbdt_penalty_feature=0 \
+            tinygbdt_penalty_split=0 \
+            tinygbdt_forestsize=0 \
+            seed="$seed" \
+            num_threads=8 \
+            output_model="$model_dir/reference.txt" \
+            > "$model_dir/reference.out" 2>&1
+
+        # Verify successful training.
+        test -s "$model_dir/reference.txt"
+        grep -Fq "Finished training" "$model_dir/reference.out"
+    done
+)
+```
+
+#### Step 3 – Generate and validate feature subsets
+
+```bash
+(
+    set -e
+
+    PY=".venv-run/Scripts/python.exe"
+
+    for seed in 42 43 44 45 46; do
+        "$PY" experiments/python/book_baseline/select_book_baseline_features.py \
+            --seed "$seed"
+
+        "$PY" experiments/validation/book_baseline/verify_book_baseline_features.py \
+            --seed "$seed"
+    done
+)
+```
+
+The feature subsets are stored in `features_4/`, `features_6/` and `features_8/` within each seed-specific book baseline dataset directory.
+
+#### Step 4 – Train and evaluate the experimental grid
+
+```bash
+(
+    set -e
+
+    LGBM="./Release/lightgbm.exe"
+    PY=".venv-run/Scripts/python.exe"
+
+    for seed in 42 43 44 45 46; do
+        bash run_book_baseline.sh \
+            "$LGBM" california_housing "$seed"
+
+        "$PY" experiments/python/book_baseline/evaluate_book_baseline.py \
+            --seed "$seed"
+    done
+)
+```
+
+The training script supports resuming completed validation and final models.
+
+Validation models, iteration-selection metadata, final models and training logs are stored in:
+
+`experiments/models/book_baseline/seed_<seed>/`
+
+Individual evaluation results are stored in:
+
+`experiments/results/book_baseline/seed_<seed>/california_housing/results.csv`
+
+### Combining and comparing book baseline results
+
+The original five-seed reproduction results must be combined before comparing the book baseline against LightGBM and ToaD.
+
+```bash
+python experiments/analysis/baseline/combine_results.py california_housing
+
+python experiments/analysis/book_baseline/combine_book_baseline_results.py
+
+python experiments/analysis/book_baseline/compare_book_baseline.py
+```
+
+The analysis generates the following CSV files:
+
+| Output file | Rows |
+|---|---:|
+| `california_housing_book_baseline_combined.csv` | 90 |
+| `california_housing_book_baseline_comparison.csv` | 573 |
+
+Both files are stored in:
+
+`experiments/analysis/results/california_housing/book_baseline/`
+
+The comparison includes the mean and standard deviation of performance and estimated model memory across five seeds.
+
+Models are also compared under mean memory budgets of 16, 32, 64, 128, 256 and 512 KiB.
+
+### Visualising book baseline results
+
+```bash
+python experiments/analysis/book_baseline/plot_book_baseline.py
+```
+
+The following figures are generated in PNG and PDF formats:
+
+- `book_baseline_rmse_memory`
+- `book_baseline_shrinkage`
+- `book_baseline_feature_selection`
+
+Figures are stored in:
+
+`experiments/analysis/figures/california_housing/book_baseline/`
+
+### Limitations
+
+- The maximum number of trees is limited to 256. Smaller learning rates may require more boosting iterations.
+- None of the 90 clean validation runs triggered early stopping, although the best validation iteration was below 256 for some configurations.
+- Gain-based feature importance does not directly measure the predictive value of individual features.
+- The original ToaD grid contains more configurations than the book baseline grid.
+- Memory-budget comparisons use mean model memory across seeds and do not guarantee that every individual model satisfies the budget.
+- The memory-performance comparison is retrospective and uses observed test performance rather than an independent validation-based model selection procedure.
+- Model memory estimates exclude runtime overhead and feature preprocessing costs.
+- Standard deviations across five seeds are descriptive and do not establish statistical significance.
+
+## Book-based baseline robustness (Task B)
+
+The robustness experiments investigate whether conventional gradient boosting techniques improve robustness while maintaining competitive model memory and predictive performance.
+
+The experiments reuse the previously generated California Housing robustness datasets and the same five random seeds.
+
+### Selected model configurations
+
+Two book baseline configurations are selected using the mean validation RMSE from the clean book baseline experiments, choosing the best configuration within each investigated maximum depth.
+
+| Parameter | Values |
+|---|---|
+| Learning rate | 0.1 |
+| Maximum depth | 2, 4 |
+| Number of selected features | 6 |
+| Maximum number of trees | 256 |
+| Early stopping patience | 20 |
+| Early stopping minimum delta | 0 |
+| Random seeds | 42, 43, 44, 45, 46 |
+
+All ToaD penalties and the forest memory constraint are disabled.
+
+### Robustness scenarios
+
+| Experiment | Conditions |
+|---|---|
+| Irrelevant noise features | 4, 8, 16 additional features |
+| Training label noise | 10%, 20% |
+| Reduced training datasets | 10%, 25%, 50% |
+| Geographical distribution shift | Matched control and shifted training distribution |
+
+The ten scenarios, five seeds and two model configurations produce 100 final model configurations.
+
+### Adaptive training procedure
+
+For each scenario and seed:
+
+1. Divide the corresponding robustness training dataset into an inner training set and validation set using an 80/20 split.
+2. Train a feature-ranking reference model using only the inner training set.
+3. Rank all available features by gain, including additional noise features where applicable.
+4. Retain the six highest-ranked features.
+5. Train both model configurations and select their best validation iterations.
+6. Retrain on the full scenario-specific training dataset.
+7. Evaluate the final models on the corresponding robustness test dataset.
+
+Feature ranking and iteration selection are repeated for each scenario rather than reusing the clean model selections.
+
+The original robustness test datasets and evaluation targets remain unchanged.
+
+For the label-noise experiments, both the inner training and validation sets are derived from the corrupted training dataset.
+
+The complete experiment requires 50 feature-ranking models, 100 validation models and 100 final models, corresponding to 250 training runs.
+
+### Running the book baseline robustness experiments
+
+The original robustness datasets and clean book baseline results must be available before running these experiments.
+
+#### Step 1 – Prepare and validate robustness datasets
+
+Run the following commands from the repository root:
+
+```bash
+(
+    set -e
+
+    PY=".venv-run/Scripts/python.exe"
+
+    scenarios=(
+        noise_features_4
+        noise_features_8
+        noise_features_16
+        label_noise_10
+        label_noise_20
+        training_subset_10
+        training_subset_25
+        training_subset_50
+        distribution_shift_control
+        distribution_shift_shift
+    )
+
+    for seed in 42 43 44 45 46; do
+        for scenario in "${scenarios[@]}"; do
+            "$PY" experiments/python/book_baseline/get_book_baseline_robustness_dataset.py \
+                --dataset california_housing \
+                --scenario "$scenario" \
+                --seed "$seed"
+
+            "$PY" experiments/validation/book_baseline/verify_book_baseline_robustness_dataset.py \
+                --scenario "$scenario" \
+                --seed "$seed"
+        done
+    done
+)
+```
+
+The prepared datasets are stored in:
+
+`experiments/data/book_baseline/robustness/<scenario>/seed_<seed>/`
+
+#### Step 2 – Train feature-ranking models and select features
+
+```bash
+bash run_book_baseline_robustness_features.sh ./Release/lightgbm.exe
+```
+
+The script trains or reuses the 50 reference models, generates the six-feature datasets and independently validates the selected feature subsets.
+
+#### Step 3 – Train and evaluate robustness models
+
+```bash
+bash run_book_baseline_robustness_all.sh ./Release/lightgbm.exe
+```
+
+The script runs both model configurations across all ten scenarios and five seeds.
+
+Models, training logs and iteration-selection metadata are stored in:
+
+`experiments/models/book_baseline/robustness/<scenario>/seed_<seed>/`
+
+Individual evaluation results are stored in:
+
+`experiments/results/book_baseline/robustness/<scenario>/seed_<seed>/california_housing/results.csv`
+
+### Reference models and evaluation
+
+For the noise-feature, label-noise and reduced-training-data experiments, each robustness model is compared with its corresponding clean book baseline configuration.
+
+For geographical distribution shift, each shifted model is compared with its corresponding matched control model.
+
+Relative RMSE change is calculated as:
+
+`RMSE change (%) = 100 * (robustness RMSE - reference RMSE) / reference RMSE`
+
+The analysis also compares absolute RMSE, R², estimated model memory, selected features and actual tree counts.
+
+### Combining and analysing robustness results
+
+The combined original reproduction, original robustness and clean book baseline results must be available.
+
+```bash
+# Analyse feature selection across robustness scenarios.
+python experiments/analysis/book_baseline/analyze_book_baseline_robustness_features.py
+
+# Combine individual robustness results.
+python experiments/analysis/book_baseline/combine_book_baseline_robustness_results.py
+
+# Compare the book baseline against LightGBM and ToaD.
+python experiments/analysis/book_baseline/compare_book_baseline_robustness.py
+```
+
+The analysis generates the following CSV files:
+
+| Output file | Contents |
+|---|---|
+| `california_housing_book_baseline_robustness_features.csv` | Feature selection results for 50 scenario-seed combinations |
+| `california_housing_book_baseline_robustness_features_summary.csv` | Feature selection summaries across five seeds |
+| `california_housing_book_baseline_robustness_combined.csv` | 100 final model results |
+| `california_housing_book_baseline_robustness_summary.csv` | 20 aggregated model configurations |
+| `california_housing_book_baseline_robustness_comparison.csv` | Comparison with the original robustness models |
+| `california_housing_book_baseline_robustness_comparison_summary.csv` | Aggregated robustness comparisons |
+| `california_housing_book_baseline_robustness_memory_budgets.csv` | Memory-constrained performance comparisons |
+
+All files are stored in:
+
+`experiments/analysis/results/california_housing/book_baseline/`
+
+### Visualising robustness results
+
+```bash
+python experiments/analysis/book_baseline/plot_book_baseline_robustness.py
+```
+
+The following figures are generated in PNG and PDF formats:
+
+- `book_baseline_early_stopping`
+- `book_baseline_robustness_relative`
+- `book_baseline_robustness_tradeoff`
+
+Figures are stored in:
+
+`experiments/analysis/figures/california_housing/book_baseline/`
+
+Results are summarised using the mean and standard deviation across five seeds.
+
+### Limitations
+
+- The experiments evaluate an adaptive training pipeline rather than the robustness of a fixed pretrained model.
+- Feature selection and iteration selection are repeated for each robustness scenario.
+- Validation targets are also affected by training label corruption in the label-noise experiments.
+- The book baseline and original robustness models use different tree-count and depth configurations. Comparisons therefore do not isolate the effect of individual compression techniques.
+- Only two book baseline configurations are investigated.
+- The geographical distribution shift experiment evaluates one geographical split and shift direction.
+- Synthetic noise does not necessarily represent realistic measurement errors.
+- The reported standard deviations are descriptive and do not establish statistical significance.

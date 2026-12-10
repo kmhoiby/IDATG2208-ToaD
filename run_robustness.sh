@@ -173,7 +173,7 @@ esac
 
 # Generate the robustness dataset using the selected experiment.
 # The original seed-specific dataset remains unchanged.
-"$PY" python/get_robustness_dataset.py \
+"$PY" python/robustness/get_robustness_dataset.py \
     --directory "$ROOT/experiments/data" \
     --dataset "$dataset" \
     --experiment "$experiment" \
