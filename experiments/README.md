@@ -1360,3 +1360,93 @@ Results are summarised using the mean and standard deviation across five seeds.
 - The geographical distribution shift experiment evaluates one geographical split and shift direction.
 - Synthetic noise does not necessarily represent realistic measurement errors.
 - The reported standard deviations are descriptive and do not establish statistical significance.
+
+## Task A – Pareto fronts and penalty ablation
+
+### Pareto analysis
+
+The Pareto analysis reuses the existing reproduction and book-based baseline results. No additional model training is required.
+
+For California Housing, the analysis includes 573 configurations evaluated across five seeds (42–46):
+
+- 15 LightGBM configurations.
+- 540 ToaD configurations.
+- 18 book-based baseline configurations.
+
+Mean predictive performance and estimated model memory are calculated for each configuration. Pointwise 95% confidence intervals are estimated using Student's t-distribution with four degrees of freedom.
+
+Both model-family and global Pareto fronts are identified using mean performance and memory. RMSE is minimized for California Housing, while accuracy is maximized for Covertype.
+
+### Penalty ablation
+
+The ablation study uses matched configurations with 16, 32, 64, 128 and 256 trees, maximum depths of 2, 4 and 8, and five seeds.
+
+| Variant | Feature penalty | Threshold penalty |
+|---|---:|---:|
+| LightGBM | 0 | 0 |
+| ToaD (no penalties) | 0 | 0 |
+| ToaD (FP only) | 16 | 0 |
+| ToaD (TP only) | 0 | 0.25 |
+| ToaD (FP + TP) | 16 | 0.25 |
+
+The analysis includes 375 existing models. Paired comparisons isolate the effects of compact representation, individual penalties and their combination.
+
+Configuration-level differences are averaged within each seed before calculating confidence intervals across the five seeds. Memory reduction is calculated separately for each matched pair before aggregation.
+
+A factorial interaction contrast is also calculated to investigate non-additive effects between the feature and threshold penalties.
+
+### Running the analysis
+
+Run the following commands from the repository root using Git Bash on Windows:
+
+```bash
+PY=".venv-run/Scripts/python.exe"
+
+# Calculate Pareto fronts and confidence intervals.
+"$PY" experiments/analysis/pareto_ablation/analyze_pareto.py california_housing
+
+# Generate Pareto front figures.
+"$PY" experiments/analysis/pareto_ablation/plot_pareto.py california_housing
+
+# Calculate matched penalty ablation effects.
+"$PY" experiments/analysis/pareto_ablation/analyze_ablation.py california_housing
+
+# Generate the penalty ablation figure.
+"$PY" experiments/analysis/pareto_ablation/plot_ablation.py california_housing
+```
+
+The existing combined reproduction and book-based baseline CSV files must be available before running the analysis.
+
+### Output files
+
+Aggregated results are stored in:
+
+```text
+experiments/analysis/results/california_housing/pareto_ablation/
+```
+
+Figures are stored in:
+
+```text
+experiments/analysis/figures/california_housing/pareto_ablation/
+```
+
+The generated figures include:
+
+- `pareto_fronts.pdf`
+- `pareto_fronts_zoom.pdf`
+- `penalty_ablation.pdf`
+
+PNG versions are also generated.
+
+### Validation and limitations
+
+All 573 Pareto configurations, confidence intervals, Pareto memberships, 375 paired ablation comparisons and 75 factorial interactions were independently checked.
+
+The confidence intervals are approximate and pointwise, since repeated data splits overlap. Pareto dominance is determined using mean values and does not imply statistical significance.
+
+The analysis is retrospective, and the selected penalty values are partly informed by previous experimental results. The model families also have different hyperparameter search spaces.
+
+Memory estimates represent model storage rather than measured runtime memory consumption.
+
+The scripts are designed to support both California Housing and Covertype. Only California Housing has been validated so far. Classifier probability calibration is handled separately for Covertype, as CalibratedClassifierCV is not applicable to the California Housing regression task.
