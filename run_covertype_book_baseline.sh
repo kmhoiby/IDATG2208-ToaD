@@ -33,7 +33,7 @@ esac
 # Define the default parameter grid.
 LEARNING_RATES=(0.01 0.05 0.1)
 DEPTHS=(2 4)
-FEATURE_COUNTS=(4 6 8)
+FEATURE_COUNTS=(8 16 32)
 
 # Optionally restrict training to a single configuration.
 if [[ $# -eq 6 ]]; then
@@ -55,7 +55,7 @@ if [[ $# -eq 6 ]]; then
     esac
 
     case "$6" in
-        4|6|8) ;;
+        8|16|32) ;;
         *)
             echo "Unsupported feature count: $6"
             exit 1
@@ -113,10 +113,10 @@ COMMON=(
     config=train.conf
     objective=binary
     metric=binary_logloss
-    metric_freq=1
     tinygbdt_penalty_feature=0
     tinygbdt_penalty_split=0
     tinygbdt_forestsize=0
+    metric_freq=1
     seed="$SEED"
     num_threads=8
 )
