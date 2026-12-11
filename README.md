@@ -124,4 +124,5 @@ A complete independent reproduction from a fresh repository clone has not yet be
   - [x] California Housing – Book-based baseline robustness experiments and analysis.
   - [ ] Covertype – Book-based compression baseline and robustness analysis.
 - [ ] Task A – Ablations and Pareto fronts.
+  - [x] California Housing
 - [ ] Final report and reproducibility documentation.
