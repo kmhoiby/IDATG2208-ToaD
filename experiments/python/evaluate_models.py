@@ -82,6 +82,23 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
             data_path = os.path.join('experiments', data_path)
     model = lgb.Booster(model_file=model_path)
 
+    # Preserve LIBSVM feature indices and the model's feature dimension.
+    if classes == 1 and not data_path.endswith('.csv'):
+        X_test, y_true = load_svmlight_file(
+            data_path,
+            zero_based=True,
+            n_features=model.num_feature(),
+        )
+
+        y_pred = model.predict(X_test)
+
+        other = roc_auc_score(y_true, y_pred)
+        accuracy = accuracy_score(
+            y_true, (y_pred > 0.5).astype(int)
+        )
+
+        return accuracy, other
+
     if data_path.endswith('.csv'):
         df = pd.read_csv(data_path, header=None)
         test_data = lgb.Dataset(df.iloc[:,:int(label_column)], label=df.iloc[:,int(label_column)], free_raw_data=False)
@@ -89,14 +106,7 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
         test_data = lgb.Dataset(data_path, free_raw_data=False)
     test_data.construct()
 
-    if classes == 1 and not data_path.endswith('.csv'):
-        # Preserve LIBSVM feature indices for binary classification.
-        X_test, y_true = load_svmlight_file(
-            data_path, zero_based=True
-        )
-        y_pred = model.predict(X_test)
-    else:
-        y_pred = model.predict(test_data.get_data())
+    y_pred = model.predict(test_data.get_data())
 
 
     if classes == 0: # regression
