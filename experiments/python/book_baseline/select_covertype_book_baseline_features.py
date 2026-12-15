@@ -9,7 +9,7 @@ from sklearn.datasets import load_svmlight_file, dump_svmlight_file
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DATA = ROOT / "data" / "book_baseline"
+DATA = ROOT / "data" / "book_baseline" / "covtype"
 MODELS = ROOT / "models" / "book_baseline"
 
 DATASET = "covtype"

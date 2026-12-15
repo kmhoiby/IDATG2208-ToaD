@@ -13,7 +13,7 @@ PATIENCE=20
 
 # Validate command-line arguments.
 if [[ -z "$LGBM" ]]; then
-    echo "Usage: bash run_book_baseline.sh <lightgbm> <dataset> <seed> [learning_rate depth features]"
+    echo "Usage: bash run_covertype_book_baseline.sh <lightgbm> <dataset> <seed> [learning_rate depth features]"
     exit 1
 fi
 
@@ -100,7 +100,7 @@ fi
 
 cd "$ROOT/experiments"
 
-DATA_DIR="data/book_baseline/seed_${SEED}"
+DATA_DIR="data/book_baseline/covtype/seed_${SEED}"
 MODEL_DIR="models/book_baseline/covtype/seed_${SEED}"
 
 VALIDATION_DIR="$MODEL_DIR/validation"

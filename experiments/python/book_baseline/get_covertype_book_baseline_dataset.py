@@ -147,6 +147,7 @@ def main():
     output_dir = (
         args.directory
         / "book_baseline"
+        / "covtype"
         / f"seed_{args.seed}"
     )
 

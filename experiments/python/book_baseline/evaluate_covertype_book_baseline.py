@@ -17,7 +17,7 @@ from select_covertype_best_iteration import select_best_iteration
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DATA_DIR = ROOT / "data" / "book_baseline"
+DATA_DIR = ROOT / "data" / "book_baseline" / "covtype"
 MODEL_DIR = ROOT / "models" / "book_baseline"
 RESULT_DIR = ROOT / "results" / "book_baseline"
 
@@ -246,7 +246,7 @@ def evaluate_configuration(seed, lr, depth, n_features):
     )
 
     relative_data_dir = (
-        f"data/book_baseline/seed_{seed}/features_{n_features}"
+        f"data/book_baseline/covtype/seed_{seed}/features_{n_features}"
     )
 
     require(
