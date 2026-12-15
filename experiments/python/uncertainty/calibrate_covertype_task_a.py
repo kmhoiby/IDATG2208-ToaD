@@ -1,6 +1,7 @@
 from sklearn.base import BaseEstimator, ClassifierMixin
 from pathlib import Path
 import subprocess
+import os
 
 import lightgbm as lgb
 import numpy as np
@@ -18,10 +19,10 @@ from sklearn.metrics import (
 
 # Project directories.
 ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / "data" / "book_baseline"
+DATA = ROOT / "data" / "book_baseline" / "covtype"
 OUTPUT = ROOT / "analysis" / "results" / "covtype" / "calibration_task_a"
 
-# Start with one seed and one model configuration.
+# Use five fixed seeds and one model configuration.
 SEEDS = [42, 43, 44, 45, 46]
 N_TREES = 128
 MAX_DEPTH = 4
@@ -77,18 +78,48 @@ def load_data(seed):
 def train_model(seed, variant):
     """Train a model using the project's modified LightGBM binary."""
 
-    binary = ROOT.parent / "lightgbm"
+    # Locate the modified LightGBM executable.
+    override = os.environ.get("LGBM")
 
-    if not binary.is_file():
-        raise FileNotFoundError(binary)
+    if override:
+        candidates = [Path(override).resolve()]
+    else:
+        candidates = [
+            ROOT.parent / "Release" / "lightgbm.exe",
+            ROOT.parent / "lightgbm",
+            ROOT.parent / "lightgbm.exe",
+        ]
+
+    binary = next(
+        (path for path in candidates if path.is_file()),
+        None,
+    )
+
+    if binary is None:
+        raise FileNotFoundError(
+            "LightGBM executable not found. Set LGBM explicitly."
+        )
 
     model_dir = ROOT / "models" / "calibration_task_a" / f"seed_{seed}"
     model_dir.mkdir(parents=True, exist_ok=True)
 
     model_path = model_dir / f"{variant}.txt"
-    if model_path.is_file():
+    log_path = model_dir / f"{variant}.out"
+
+    # Reuse only successfully completed training runs.
+    if (
+        model_path.is_file()
+        and model_path.stat().st_size > 0
+        and log_path.is_file()
+        and "Finished training" in log_path.read_text(
+            encoding="utf-8", errors="replace"
+        )
+    ):
         print(f"Using existing model: {model_path}")
         return model_path
+
+    # Remove incomplete model files before retraining.
+    model_path.unlink(missing_ok=True)
     train_path = DATA / f"seed_{seed}" / "covtype.train"
 
     if variant == "LightGBM":
@@ -118,14 +149,26 @@ def train_model(seed, variant):
 
     print(f"Training {variant}, seed {seed}...")
 
-    subprocess.run(
-        command,
-        cwd=ROOT,
-        check=True,
-    )
+    # Save training output for reproducibility and validation.
+    with log_path.open("w", encoding="utf-8") as log:
+        subprocess.run(
+            command,
+            cwd=ROOT,
+            check=True,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
 
-    if not model_path.is_file():
-        raise FileNotFoundError(model_path)
+    if (
+        not model_path.is_file()
+        or model_path.stat().st_size == 0
+        or "Finished training" not in log_path.read_text(
+            encoding="utf-8", errors="replace"
+        )
+    ):
+        raise RuntimeError(
+            f"Training failed. Inspect log: {log_path}"
+        )
 
     return model_path
 
