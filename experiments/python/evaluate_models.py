@@ -8,6 +8,7 @@ import re
 import argparse
 import lightgbm as lgb
 from sklearn.metrics import accuracy_score, roc_auc_score, mean_squared_error, r2_score
+from sklearn.datasets import load_svmlight_file
 
 def GetValueFromOut(filename, key):
     input = open(filename, "r")
@@ -88,7 +89,14 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
         test_data = lgb.Dataset(data_path, free_raw_data=False)
     test_data.construct()
 
-    y_pred = model.predict(test_data.get_data())
+    if classes == 1 and not data_path.endswith('.csv'):
+        # Preserve LIBSVM feature indices for binary classification.
+        X_test, y_true = load_svmlight_file(
+            data_path, zero_based=True
+        )
+        y_pred = model.predict(X_test)
+    else:
+        y_pred = model.predict(test_data.get_data())
 
 
     if classes == 0: # regression
@@ -97,9 +105,15 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
     elif classes > 1:
         other = roc_auc_score(test_data.get_label(), y_pred, multi_class='ovo')
         accuracy = accuracy_score(test_data.get_label(), np.argmax(y_pred, axis=1))
+    
     else:
-        other = roc_auc_score(test_data.get_label(), y_pred)
-        accuracy = accuracy_score(test_data.get_label(), (y_pred > 0.5).astype(int))
+        if data_path.endswith('.csv'):
+            y_true = test_data.get_label()
+
+        other = roc_auc_score(y_true, y_pred)
+        accuracy = accuracy_score(
+            y_true, (y_pred > 0.5).astype(int)
+        )
 
     return accuracy, other
 def extract_key(filename):
