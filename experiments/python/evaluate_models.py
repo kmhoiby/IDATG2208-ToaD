@@ -105,7 +105,7 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
     elif classes > 1:
         other = roc_auc_score(test_data.get_label(), y_pred, multi_class='ovo')
         accuracy = accuracy_score(test_data.get_label(), np.argmax(y_pred, axis=1))
-    
+
     else:
         if data_path.endswith('.csv'):
             y_true = test_data.get_label()

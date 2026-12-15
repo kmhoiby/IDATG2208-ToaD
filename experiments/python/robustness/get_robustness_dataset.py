@@ -491,7 +491,7 @@ if __name__ == "__main__":
 
         scenario = f"training_subset_{args.train_pct}"
 
-    
+
     elif args.experiment == "distribution_shift":
 
         # Select the distribution shift method for each dataset.

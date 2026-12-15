@@ -76,7 +76,7 @@ def load_results():
     """Load and validate the combined robustness results."""
     df = pd.read_csv(INPUT)
 
-    
+
     # Convert scenario levels to numeric values.
     df["level"] = df["level"].replace({
         "control": 0,

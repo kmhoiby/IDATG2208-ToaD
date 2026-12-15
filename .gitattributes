@@ -1,2 +1,5 @@
 # Always use LF line endings for Bash scripts
 *.sh text eol=lf
+
+# Always use LF line endings for experiment Python scripts
+experiments/**/*.py text eol=lf
