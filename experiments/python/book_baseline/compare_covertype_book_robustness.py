@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 D_DIR = ROOT / "results" / "robustness"
 BOOK_FILE = (
-    ROOT / "results" / "book_baseline" / "robustness"
+    ROOT / "results" / "book_baseline" / "covtype" / "robustness"
     / "covertype_book_robustness.csv"
 )
 

@@ -22,8 +22,8 @@ from select_covertype_book_baseline_features import (
 # Project directories.
 ROOT = Path(__file__).resolve().parents[2]
 
-DATA = ROOT / "data" / "book_baseline" / "robustness"
-MODELS = ROOT / "models" / "book_baseline" / "robustness"
+DATA = ROOT / "data" / "book_baseline" / "covtype" / "robustness"
+MODELS = ROOT / "models" / "book_baseline" / "covtype" / "robustness"
 
 DATASET = "covtype"
 

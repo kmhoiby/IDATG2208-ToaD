@@ -5,8 +5,39 @@ set -e
 
 # Project directories.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LGBM="$ROOT/lightgbm"
-PY="$ROOT/.venv-run/bin/python"
+# Locate the LightGBM executable unless explicitly provided.
+if [[ -z "${LGBM:-}" ]]; then
+    for candidate in \
+        "$ROOT/Release/lightgbm.exe" \
+        "$ROOT/lightgbm" \
+        "$ROOT/lightgbm.exe"; do
+        if [[ -x "$candidate" ]]; then
+            LGBM="$candidate"
+            break
+        fi
+    done
+fi
+
+# Locate Python in the existing project virtual environment.
+if [[ -z "${PY:-}" ]]; then
+    for candidate in \
+        "$ROOT/.venv-run/Scripts/python.exe" \
+        "$ROOT/.venv-run/bin/python"; do
+        if [[ -x "$candidate" ]]; then
+            PY="$candidate"
+            break
+        fi
+    done
+fi
+
+# Validate and resolve executable paths before changing directories.
+if [[ ! -x "${LGBM:-}" || ! -x "${PY:-}" ]]; then
+    echo "LightGBM or Python executable not found."
+    exit 1
+fi
+
+LGBM="$(cd "$(dirname "$LGBM")" && pwd)/$(basename "$LGBM")"
+PY="$(cd "$(dirname "$PY")" && pwd)/$(basename "$PY")"
 
 DATASET="covtype"
 
@@ -49,8 +80,8 @@ for scenario in "${SCENARIOS[@]}"; do
         echo "Scenario: $scenario | Seed: $seed"
         echo "========================================"
 
-        data_dir="data/book_baseline/robustness/$scenario/seed_$seed"
-        model_dir="models/book_baseline/robustness/$scenario/seed_$seed/feature_ranking"
+        data_dir="data/book_baseline/covtype/robustness/$scenario/seed_$seed"
+        model_dir="models/book_baseline/covtype/robustness/$scenario/seed_$seed/feature_ranking"
 
         model_path="$model_dir/reference.txt"
         log_path="$model_dir/reference.out"

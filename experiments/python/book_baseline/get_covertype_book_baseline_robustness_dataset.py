@@ -13,7 +13,7 @@ from get_covertype_book_baseline_dataset import (
 # Project directories.
 ROOT = Path(__file__).resolve().parents[2]
 INPUT_DIR = ROOT / "data" / "robustness"
-OUTPUT_DIR = ROOT / "data" / "book_baseline" / "robustness"
+OUTPUT_DIR = ROOT / "data" / "book_baseline" / "covtype" / "robustness"
 
 DATASET = "covtype"
 SEEDS = [42, 43, 44, 45, 46]

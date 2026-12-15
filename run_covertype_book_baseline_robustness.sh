@@ -4,8 +4,39 @@ set -euo pipefail
 
 # Project directories.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LGBM="$ROOT/lightgbm"
-PY="$ROOT/.venv-run/bin/python"
+# Locate the LightGBM executable unless explicitly provided.
+if [[ -z "${LGBM:-}" ]]; then
+    for candidate in \
+        "$ROOT/Release/lightgbm.exe" \
+        "$ROOT/lightgbm" \
+        "$ROOT/lightgbm.exe"; do
+        if [[ -x "$candidate" ]]; then
+            LGBM="$candidate"
+            break
+        fi
+    done
+fi
+
+# Locate Python in the existing project virtual environment.
+if [[ -z "${PY:-}" ]]; then
+    for candidate in \
+        "$ROOT/.venv-run/Scripts/python.exe" \
+        "$ROOT/.venv-run/bin/python"; do
+        if [[ -x "$candidate" ]]; then
+            PY="$candidate"
+            break
+        fi
+    done
+fi
+
+# Validate and resolve executable paths before changing directories.
+if [[ ! -x "${LGBM:-}" || ! -x "${PY:-}" ]]; then
+    echo "LightGBM or Python executable not found."
+    exit 1
+fi
+
+LGBM="$(cd "$(dirname "$LGBM")" && pwd)/$(basename "$LGBM")"
+PY="$(cd "$(dirname "$PY")" && pwd)/$(basename "$PY")"
 
 DATASET="covtype"
 MAX_TREES=256
@@ -32,8 +63,8 @@ if [[ ! -x "$LGBM" || ! -x "$PY" ]]; then
 fi
 
 # Keep all robustness models separate.
-DATA_DIR="data/book_baseline/robustness/$SCENARIO/seed_$SEED"
-MODEL_DIR="models/book_baseline/robustness/$SCENARIO/seed_$SEED"
+DATA_DIR="data/book_baseline/covtype/robustness/$SCENARIO/seed_$SEED"
+MODEL_DIR="models/book_baseline/covtype/robustness/$SCENARIO/seed_$SEED"
 
 cd "$ROOT/experiments"
 

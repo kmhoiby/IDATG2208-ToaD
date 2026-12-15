@@ -18,9 +18,9 @@ from sklearn.metrics import (
 
 ROOT = Path(__file__).resolve().parents[2]
 
-DATA_DIR = ROOT / "data" / "book_baseline" / "robustness"
-MODEL_DIR = ROOT / "models" / "book_baseline" / "robustness"
-RESULT_DIR = ROOT / "results" / "book_baseline" / "robustness"
+DATA_DIR = ROOT / "data" / "book_baseline" / "covtype" / "robustness"
+MODEL_DIR = ROOT / "models" / "book_baseline" / "covtype" / "robustness"
+RESULT_DIR = ROOT / "results" / "book_baseline" / "covtype" / "robustness"
 
 SCENARIOS = [
     "noise_features_4",
