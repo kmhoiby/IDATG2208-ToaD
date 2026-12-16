@@ -1,0 +1,188 @@
+# Compute Report
+
+## 1. Overview
+
+All experiments were conducted using CPU-based training on two personal laptops. No GPU acceleration or external computing infrastructure was used.
+
+The experiments reproduce and extend the ToaD methodology on California Housing (regression) and binary Covertype (classification).
+
+**Total GPU usage: 0 GPU-hours.**
+
+## 2. Hardware
+
+| Component | California Housing | Covertype |
+|---|---|---|
+| Computer | ASUS Vivobook M3504YA | ASUS Vivobook S14 |
+| CPU | AMD Ryzen 7 7730U | AMD Ryzen 7 8845HS |
+| Physical CPU cores | 8 | 8 |
+| Logical processors | 16 | 16 |
+| System memory | 15.4 GiB reported | 16 GB |
+| GPU | AMD Radeon Graphics | Exact model not recorded |
+| Operating system | Windows 11 Home, build 26200 | Windows 11 Home |
+| Execution environment | Git Bash | Ubuntu 26.04 LTS (WSL) |
+| Configured training threads | 8 | 8 |
+| Training device | CPU | CPU |
+| GPU-hours | 0 | 0 |
+
+The Covertype WSL environment had approximately 7.4 GiB of available memory and 2 GiB of swap.
+
+Eight CPU threads were configured for the integrated training pipeline. Some earlier California Housing runs used automatic thread selection.
+
+## 3. Software Environment
+
+The authors' modified LightGBM implementation was used for model training. The standard Python LightGBM package was used for prediction and evaluation.
+
+The historical experiment environments were:
+
+| Software | California Housing | Covertype |
+|---|---|---|
+| Python | 3.13.17 | 3.14.4 |
+| LightGBM (Python package) | 4.7.0 | 4.7.0 |
+| Scikit-learn | 1.9.1 | 1.9.1 |
+| NumPy | 2.5.5 | 2.5.4 |
+| Pandas | 3.1.2 | 3.1.1 |
+| SciPy | 1.18.1 | 1.18.1 |
+| Matplotlib | 3.11.2 | 3.11.2 |
+| CMake | 4.4.5 | Not recorded |
+| Git | 2.45.1.windows.1 | Not recorded |
+
+The California Housing executable was built using the Visual Studio 18 2026 CMake generator with the following configuration:
+
+- `USE_GPU=OFF`
+- `USE_CUDA=OFF`
+- `USE_DEBUG=OFF`
+
+The integrated reproduction pipeline uses the pinned direct Python dependencies in `experiments/python/requirements.txt`. Minor differences between the historical environments are retained in this report for transparency.
+
+## 4. Reproducibility and Random Seeds
+
+All main experiments use five fixed random seeds:
+
+`42, 43, 44, 45, 46`
+
+The seeds control dataset splitting, model training, validation splitting, and randomized robustness experiments.
+
+The original datasets are divided into 80% training and 20% test data. The textbook baseline experiments additionally split the original training partition into training and validation subsets.
+
+Randomized robustness experiments use separate NumPy `SeedSequence` streams derived from the experiment seed. Separate streams are used for irrelevant features, label corruption, training subsets, distribution shift sampling, and feature perturbation.
+
+The smoke test uses seed 42.
+
+Fixed seeds improve reproducibility, but bitwise-identical results across different operating systems, compilers, hardware configurations, and dependency versions are not guaranteed.
+
+## 5. Experimental Workload
+
+### 5.1 California Housing
+
+| Experiment | Model training runs |
+|---|---:|
+| Clean LightGBM and ToaD grid | 2,775 |
+| Robustness experiments | 750 |
+| Quantile boosting | 225 |
+| Textbook baseline feature ranking | 5 |
+| Textbook baseline validation | 90 |
+| Textbook baseline final refitting | 90 |
+| Textbook robustness feature ranking | 50 |
+| Textbook robustness validation | 100 |
+| Textbook robustness final refitting | 100 |
+| **Total** | **4,185** |
+
+The Pareto-front analysis, penalty ablation, and feature perturbation analysis reuse existing trained models and do not require additional model training.
+
+The counts represent the final experimental protocol rather than every exploratory or repeated training run performed during development.
+
+### 5.2 Covertype
+
+The clean experiment grid contains 2,775 trained models, and the robustness experiments contain 750 trained models.
+
+The textbook baseline experiments include 90 evaluated configurations, and the textbook robustness experiments include 100 evaluated configurations. Feature-ranking models, validation training, final refitting, and probability calibration introduce additional computational work.
+
+The uncertainty, feature perturbation, Pareto-front, and penalty ablation analyses reuse previously trained models where applicable.
+
+## 6. Compute Usage
+
+### 6.1 California Housing
+
+Historical training time was reconstructed from the LightGBM training logs corresponding to the final experimental protocol.
+
+For each completed training log, the final cumulative iteration time was extracted. Intermediate cumulative times were not summed. Original experiment directories duplicated during repository integration were excluded.
+
+All 4,185 expected training logs contained completion markers and valid, non-decreasing cumulative timing measurements.
+
+| Experiment | Training runs | Logged training time (seconds) | Logged training time (hours) |
+|---|---:|---:|---:|
+| Clean grid | 2,775 | 3,301.883 | 0.9172 |
+| Robustness | 750 | 3,317.562 | 0.9215 |
+| Quantile boosting | 225 | 625.263 | 0.1737 |
+| Textbook baseline | 185 | 25.749 | 0.0072 |
+| Textbook robustness | 250 | 31.477 | 0.0087 |
+| **Total** | **4,185** | **7,301.934** | **2.0283** |
+
+The accumulated logged data-loading time was 138.284 seconds (0.0384 hours).
+
+These measurements represent the accumulated elapsed training times reported by LightGBM, not total project wall-clock time or measured CPU core-hours.
+
+Dataset downloads, compilation, Python evaluation, plotting, process startup, exploratory experiments, and other development overhead are not fully captured.
+
+### 6.2 Covertype
+
+Historical wall-clock estimates reported during development include:
+
+- Approximately 7 hours for one major Task D experiment run.
+- Approximately 2–3 hours for one major Task B experiment run.
+
+These are approximate durations of individual experiment batches rather than a complete measurement of the Covertype workload.
+
+Complete historical training and wall-clock times were not recorded for all Covertype experiments.
+
+### 6.3 GPU and CPU Accounting
+
+No GPU was used for either dataset. Total GPU usage was therefore 0 GPU-hours.
+
+CPU core-hours and energy consumption were not measured directly. Configured thread counts are not treated as measured CPU utilization.
+
+The complete historical compute cost cannot be reconstructed from the available measurements.
+
+## 7. Reproduction Instructions
+
+The complete experiment pipeline is available through the repository's root-level run script:
+
+```bash
+bash run_all.sh
+```
+
+Additional execution modes are available:
+
+| Command | Purpose |
+|---|---|
+| `bash run_all.sh --setup-only` | Prepare the Python environment and LightGBM executable |
+| `bash run_all.sh --dry-run` | Display the planned experiment commands without executing them |
+| `bash run_all.sh --smoke` | Train and evaluate small models for both datasets in an isolated directory |
+| `bash run_all.sh --analysis-only` | Regenerate analyses using existing experiment artifacts |
+| `bash run_all.sh --help` | Display usage instructions |
+
+The full experiment pipeline is computationally expensive. Completed models may be reused by the individual experiment scripts.
+
+Future executions automatically record start and finish timestamps, the Git commit, working-tree status, execution mode, fixed seeds, elapsed wall-clock time, and exit status.
+
+Execution logs are stored locally in:
+
+`experiments/results/run_logs/`
+
+## 8. Integration and Validation
+
+The unified reproduction pipeline was introduced in commit `1c4fd7d`.
+
+The following integration checks were completed:
+
+- Shell syntax validation.
+- Python compilation and dependency checks.
+- Dry-run validation of 422 planned commands with no duplicate command lines.
+- Successful isolated smoke tests for California Housing and Covertype.
+- Successful training and evaluation of one LightGBM and one ToaD model per dataset during the smoke test.
+- Successful execution logging for both successful and failed runs.
+- Checksum verification of 12,795 original experiment files and 167 original analysis files.
+
+The smoke tests used an existing Python environment and compiled LightGBM executable.
+
+A complete end-to-end execution of the unified pipeline and a fresh-clone build have not yet been validated. Individual experiment components were executed during development, but the integration checks do not establish complete end-to-end reproducibility.
