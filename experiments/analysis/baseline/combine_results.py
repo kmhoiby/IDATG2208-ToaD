@@ -1,4 +1,4 @@
-
+import numpy as np
 from pathlib import Path
 from itertools import product
 import argparse
@@ -37,18 +37,66 @@ expected_baseline = set(product(
     trees, depths, [0], [0]
 ))
 
+def load_seed_results(dataset, seed):
+    """Load integrated results or adapt legacy Covertype results."""
+    seed_dir = RESULTS / f"seed_{seed}"
+    csv_path = seed_dir / dataset / "results.csv"
+
+    if csv_path.is_file():
+        print(f"Loading integrated results: {csv_path}")
+        return pd.read_csv(csv_path)
+
+    if dataset != "covtype":
+        raise FileNotFoundError(f"Missing results: {csv_path}")
+
+    frames = []
+
+    for folder, model_type, expected in [
+        ("covtype", "ToaD", 540),
+        ("covtype-baseline", "LightGBM", 15),
+    ]:
+        legacy_path = seed_dir / folder / "last.csv"
+
+        if not legacy_path.is_file():
+            raise FileNotFoundError(
+                f"Missing legacy results: {legacy_path}"
+            )
+
+        print(f"Loading legacy results: {legacy_path}")
+
+        df = pd.read_csv(legacy_path)
+
+        if len(df) != expected:
+            raise ValueError(
+                f"Expected {expected} models in {legacy_path}, "
+                f"found {len(df)}"
+            )
+
+        df = df.rename(columns={"auc": "roc_auc"})
+        df["seed"] = seed
+        df["model"] = model_type
+        df["rmse"] = np.nan
+
+        if model_type == "ToaD":
+            df["memory_bits"] = df["our_bits"]
+        else:
+            df["memory_bits"] = df["lgb_bits"]
+
+            # ToaD-specific measurements are unavailable for LightGBM.
+            df[["our_bits", "no_features", "no_thresholds"]] = np.nan
+
+        frames.append(df)
+
+    return pd.concat(frames, ignore_index=True)
+
 all_results = []
 
 for seed in seeds:
-    csv_path = (
-        RESULTS / f"seed_{seed}" / dataset / "results.csv"
-    )
+    df = load_seed_results(dataset, seed)
 
-    df = pd.read_csv(csv_path)
-
-    # Verify the seed stored in the model results
+    # Verify the seed stored in the model results.
     if not df["seed"].eq(seed).all():
-        raise ValueError(f"Incorrect seed in {csv_path}")
+        raise ValueError(f"Incorrect seed for {dataset}, seed {seed}")
 
     if len(df) != 555:
         raise ValueError(
@@ -77,6 +125,30 @@ for seed in seeds:
             raise ValueError(
                 f"Incorrect grid for seed {seed}, {model_type}"
             )
+
+    # Validate dataset-specific performance and memory measurements.
+    metrics = (
+        ["accuracy", "roc_auc", "memory_bits"]
+        if dataset == "covtype"
+        else ["rmse", "r2", "memory_bits"]
+    )
+
+    if not np.isfinite(df[metrics].to_numpy(dtype=float)).all():
+        raise ValueError(
+            f"Invalid measurements for {dataset}, seed {seed}"
+        )
+
+    if not df["memory_bits"].gt(0).all():
+        raise ValueError(
+            f"Invalid model memory for {dataset}, seed {seed}"
+        )
+
+    if dataset == "covtype":
+        for metric in ["accuracy", "roc_auc"]:
+            if not df[metric].between(0, 1).all():
+                raise ValueError(
+                    f"Invalid {metric} for seed {seed}"
+                )
 
     all_results.append(df)
 
