@@ -185,4 +185,65 @@ The following integration checks were completed:
 
 The smoke tests used an existing Python environment and compiled LightGBM executable.
 
-A complete end-to-end execution of the unified pipeline and a fresh-clone build have not yet been validated. Individual experiment components were executed during development, but the integration checks do not establish complete end-to-end reproducibility.
+A complete end-to-end execution of the unified pipeline has not yet been validated. Individual experiment components were executed during development, but the integration checks do not establish complete end-to-end reproducibility. Subsequent fresh clone validation, including a clean build and smoke tests on both datasets, is documented in Section 9.
+
+## 9. Fresh Clone Reproduction Validation
+
+On 16 December 2026, the reproduction pipeline was tested in an isolated local Git clone at commit `8a0d010`. The clone initially contained no local virtual environment, compiled LightGBM executable, build directory, training datasets or trained models.
+
+The initial build exposed missing vendored dependency files that had previously been excluded by Git ignore rules. A total of 172 dependency files were restored without modifying the existing LightGBM implementation.
+
+After restoring these files, a clean build and functional smoke test were completed successfully.
+
+### Validation environment
+
+| Component | Configuration |
+|---|---|
+| Operating system | Windows 11 Home, Git Bash |
+| Python | 3.12.10 |
+| CMake | 4.4.5 |
+| Compiler | MSVC 19.51.36260.0 |
+| Build generator | Visual Studio 18 2026 |
+| Training device | CPU |
+| Training threads | 8 |
+| Smoke test seed | 42 |
+| GPU and CUDA support | Disabled |
+
+### Validation results
+
+| Test | Result |
+|---|---|
+| Fresh clone and commit verification | PASS |
+| Shell syntax and help command | PASS |
+| Full pipeline dry-run (422 planned commands) | PASS |
+| Fresh Python dependency installation | PASS |
+| Python dependency consistency check | PASS |
+| Clean LightGBM build | PASS |
+| California Housing dataset generation | PASS |
+| Covertype dataset generation | PASS |
+| LightGBM and ToaD training on both datasets | PASS |
+| Model evaluation and memory estimation | PASS |
+| Clean Git working tree | PASS |
+
+The clean environment setup and compilation completed in 53 seconds, using the previously installed Python environment but no previous CMake build artifacts. The isolated smoke test completed in 51 seconds.
+
+### Smoke test results
+
+All four models used 16 boosting iterations, a maximum tree depth of 2 and seed 42.
+
+| Dataset | Model | Memory (bits) | RMSE | R² | Accuracy | ROC AUC |
+|---|---|---:|---:|---:|---:|---:|
+| California Housing | LightGBM | 8192 | 0.805545 | 0.504809 | — | — |
+| California Housing | ToaD | 3748 | 0.804766 | 0.505766 | — | — |
+| Covertype | LightGBM | 8192 | — | — | 0.732382 | 0.801653 |
+| Covertype | ToaD | 3565 | — | — | 0.732382 | 0.801653 |
+
+All reported smoke test metrics and memory estimates matched the previous integration smoke test at the displayed numerical precision, despite differences in the Python version and the newly compiled executable.
+
+### Validation limitations
+
+The fresh clone test verifies dependency installation, clean compilation, dataset generation, basic model training and evaluation for both datasets. It does not constitute a complete rerun of all experiments.
+
+The full experiment pipeline was checked using dry-run mode but has not been executed end-to-end from a fresh clone. Fresh clone validation was performed on Windows; equivalent validation under Linux or WSL has not been completed.
+
+Existing compiler warnings were retained to avoid unnecessary modifications to the authors' implementation. Bitwise reproducibility of model files and predictions across environments was not established.
