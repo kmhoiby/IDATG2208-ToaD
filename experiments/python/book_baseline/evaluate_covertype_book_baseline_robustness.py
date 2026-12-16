@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data" / "book_baseline" / "covtype" / "robustness"
 MODEL_DIR = ROOT / "models" / "book_baseline" / "covtype" / "robustness"
 RESULT_DIR = ROOT / "results" / "book_baseline" / "covtype" / "robustness"
+ANALYSIS_RESULT_DIR = (
+    ROOT / "analysis" / "results" / "covtype" / "book_baseline"
+)
 
 SCENARIOS = [
     "noise_features_4",
@@ -267,7 +270,8 @@ def main():
             )
         if len(df) != 100:
             raise ValueError(f"Expected 100 results, got {len(df)}")
-        output = RESULT_DIR / "covertype_book_robustness.csv"
+        ANALYSIS_RESULT_DIR.mkdir(parents=True, exist_ok=True)
+        output = ANALYSIS_RESULT_DIR / "covertype_book_robustness.csv"
 
     temporary = output.with_suffix(".tmp")
     df.to_csv(temporary, index=False)

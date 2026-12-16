@@ -7,9 +7,14 @@ import pandas as pd
 
 
 # Define input and output directories.
-ROOT = Path(__file__).resolve().parent
-INPUT = ROOT / "covertype_robustness_combined.csv"
-OUTPUT = ROOT / "figures" / "robustness"
+ROOT = Path(__file__).resolve().parents[1]
+
+INPUT = (
+    ROOT / "results" / "covtype" / "robustness"
+    / "covertype_robustness_combined.csv"
+)
+
+OUTPUT = ROOT / "figures" / "covtype" / "robustness"
 OUTPUT.mkdir(parents=True, exist_ok=True)
 
 SEEDS = [42, 43, 44, 45, 46]

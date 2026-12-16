@@ -5,11 +5,12 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-ROOT = Path(__file__).resolve().parent
-FIGURES = ROOT / "figures"
-FIGURES.mkdir(exist_ok=True)
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "results" / "covtype" / "baseline"
+FIGURES = ROOT / "figures" / "covtype" / "baseline"
+FIGURES.mkdir(parents=True, exist_ok=True)
 
-df = pd.read_csv(ROOT / "covertype_combined.csv")
+df = pd.read_csv(RESULTS / "covtype_combined.csv")
 
 # Estimated model representation size in KiB.
 df["memory_kib"] = df["memory_bits"] / 8192

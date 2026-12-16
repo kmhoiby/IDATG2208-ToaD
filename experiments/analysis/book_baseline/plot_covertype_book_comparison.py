@@ -7,7 +7,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 
 BOOK_PATH = ROOT / "results/covtype/book_baseline/covtype_book_baseline_combined.csv"
-ORIGINAL_PATH = ROOT / "covertype/covertype_combined.csv"
+ORIGINAL_PATH = ROOT / "results/covtype/baseline/covtype_combined.csv"
 
 OUTPUT_DIR = ROOT / "figures/covtype/book_baseline"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

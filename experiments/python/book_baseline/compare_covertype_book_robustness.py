@@ -7,14 +7,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 
 D_DIR = ROOT / "results" / "robustness"
-BOOK_FILE = (
-    ROOT / "results" / "book_baseline" / "covtype" / "robustness"
-    / "covertype_book_robustness.csv"
-)
 
 OUTPUT_DIR = (
-    ROOT / "analysis" / "covertype" / "book_baseline"
+    ROOT / "analysis" / "results" / "covtype" / "book_baseline"
 )
+
+BOOK_FILE = OUTPUT_DIR / "covtype_book_robustness.csv"
+
 FIGURE_DIR = (
     ROOT / "analysis" / "figures" / "covtype" / "book_baseline"
 )
@@ -236,14 +235,14 @@ def main():
         raise ValueError("Duplicate model comparison")
 
     combined.to_csv(
-        OUTPUT_DIR / "book_robustness_comparison.csv",
+        OUTPUT_DIR / "covtype_book_robustness_comparison.csv",
         index=False,
     )
 
     summary = summarize(combined)
 
     summary.to_csv(
-        OUTPUT_DIR / "book_robustness_summary.csv",
+        OUTPUT_DIR / "covtype_book_robustness_summary.csv",
         index=False,
     )
 

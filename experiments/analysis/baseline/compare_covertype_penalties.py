@@ -2,9 +2,10 @@
 from pathlib import Path
 import pandas as pd
 
-ANALYSIS_DIR = Path(__file__).resolve().parent
+ANALYSIS_DIR = Path(__file__).resolve().parents[1]
+RESULTS_DIR = ANALYSIS_DIR / "results" / "covtype" / "baseline"
 
-df = pd.read_csv(ANALYSIS_DIR / "covertype_combined.csv")
+df = pd.read_csv(RESULTS_DIR / "covtype_combined.csv")
 
 # Match models with the same seed, number of trees and depth.
 keys = ["seed", "max_trees", "max_depth"]
@@ -68,7 +69,7 @@ summary = (
     .sort_values("mean_size_reduction_pct", ascending=False)
 )
 
-output_file = ANALYSIS_DIR / "penalty_comparison.csv"
+output_file = RESULTS_DIR / "covtype_penalty_comparison.csv"
 summary.to_csv(output_file, index=False)
 
 print("Matched ToaD models:", len(paired))

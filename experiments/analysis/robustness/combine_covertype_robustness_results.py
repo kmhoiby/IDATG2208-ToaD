@@ -6,12 +6,22 @@ import pandas as pd
 
 
 # Define project directories.
-ANALYSIS_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = ANALYSIS_DIR.parent.parent
+ANALYSIS_DIR = Path(__file__).resolve().parents[1]
+EXPERIMENTS_DIR = ANALYSIS_DIR.parent
 
 RESULTS_DIR = EXPERIMENTS_DIR / "results" / "robustness"
-CLEAN_FILE = ANALYSIS_DIR / "covertype_combined.csv"
-OUTPUT_FILE = ANALYSIS_DIR / "covertype_robustness_combined.csv"
+
+CLEAN_FILE = (
+    ANALYSIS_DIR / "results" / "covtype" / "baseline"
+    / "covtype_combined.csv"
+)
+
+OUTPUT_FILE = (
+    ANALYSIS_DIR / "results" / "covtype" / "robustness"
+    / "covertype_robustness_combined.csv"
+)
+
+OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
 
 SEEDS = [42, 43, 44, 45, 46]
 

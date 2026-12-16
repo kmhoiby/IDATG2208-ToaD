@@ -4,8 +4,9 @@ import numpy as np
 import pandas as pd
 
 # Define project directories.
-ANALYSIS_DIR = Path(__file__).resolve().parent
-RESULTS_DIR = ANALYSIS_DIR.parent.parent / "results"
+ANALYSIS_DIR = Path(__file__).resolve().parents[1]
+RESULTS_DIR = ANALYSIS_DIR.parent / "results"
+OUTPUT_DIR = ANALYSIS_DIR / "results" / "covtype" / "baseline"
 
 all_results = []
 
@@ -53,7 +54,8 @@ combined = pd.concat(all_results, ignore_index=True)
 if len(combined) != 2775:
     raise ValueError("Expected 2775 models")
 
-output_file = ANALYSIS_DIR / "covertype_combined.csv"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+output_file = OUTPUT_DIR / "covtype_combined.csv"
 combined.to_csv(output_file, index=False)
 
 print("Combined results saved to:", output_file)
