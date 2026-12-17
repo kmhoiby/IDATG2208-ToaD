@@ -280,6 +280,10 @@ run_uncertainty_experiments() {
     for seed in "${SEEDS[@]}"; do
         run_shell run_uncertainty.sh \
             "$LGBM" california_housing "$seed"
+
+        run_python \
+            experiments/python/uncertainty/evaluate_uncertainty.py \
+            --seed "$seed"
     done
 
     run_python \
