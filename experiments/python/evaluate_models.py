@@ -19,6 +19,11 @@ def GetValueFromOut(filename, key):
     return ret
 
 def GetValueFromOutBits(filename):
+    """Estimate compact ToaD model storage in bits from the training log.
+
+    The estimate combines the reported storage components and does not
+    represent measured runtime memory consumption.
+    """
     key1_pattern = r'Bits Bool Thresholds:\s*(\d+)'
     key2_pattern = r'Bits float thresholds:\s*(\d+)'
     key3_pattern = r'Bits References inside Trees:\s*(\d+)'
@@ -58,6 +63,10 @@ def GetValueFromOutBits(filename):
     return sum(values)
 
 def GetValueFromTXT(filename, key, sum_up=False):
+    """Extract a stored parameter or statistic from a LightGBM model file.
+
+    When sum_up is enabled, aggregate matching values across the model file.
+    """
     input = open(filename, "r")
     ret = 0.0
     for line in input.readlines():
@@ -76,13 +85,21 @@ def GetValueFromTXT(filename, key, sum_up=False):
     return ret
 
 def calcAccuracy(model_path, data_path, classes=1, label_column=None):
+    """Evaluate a trained model using dataset-specific prediction metrics.
+
+    Regression models are evaluated using RMSE and R², while binary
+    classification models are evaluated using accuracy and ROC AUC.
+    """
     # Fix the path automatically if it does not exist.
     if not os.path.exists(data_path):
         if os.path.exists(os.path.join('experiments', data_path)):
             data_path = os.path.join('experiments', data_path)
     model = lgb.Booster(model_file=model_path)
 
-    # Preserve LIBSVM feature indices and the model's feature dimension.
+    # Preserve the one-based LIBSVM indices used during training.
+    # The unused column at index zero must be retained for prediction.
+    # Explicitly specify the model's feature count to preserve dimensions
+    # even when the test data contains no entries for the final feature.
     if classes == 1 and not data_path.endswith('.csv'):
         X_test, y_true = load_svmlight_file(
             data_path,

@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Use ./run_task.sh "../Release/lightgbm.exe" [california_housing|covtype] [start] [step]
+# Usage: bash run_task.sh <lightgbm_binary> <dataset> [start] [step] [seed]
+# Supported datasets: california_housing and covtype.
 # Run from the repository root.
 
 ROOT="$(pwd)"
@@ -85,6 +86,8 @@ else
     step="$4"
 fi
 
+# Use the same ToaD forest-size setting across all compressed configurations.
+# A value of zero disables this setting for the plain LightGBM baseline.
 ms=6400000
 fp=0
 tp=0
@@ -169,6 +172,9 @@ for tree in 16 32 64 128 256; do
             exit 1
         fi
 
+        # Generate positive penalty values on a logarithmic scale.
+        # The default exponents produce 0.0625, 0.25, 1, 4 and 16.
+        # Zero-penalty configurations are trained separately.
         for i in $(seq $start $step 4); do
             for j in $(seq $start $step 4); do
                 fp=$("$BASE_PY" -c "print(float(2**$i))" ) || exit 1
@@ -190,7 +196,7 @@ for tree in 16 32 64 128 256; do
                     exit 1
                 fi
 
-
+                # Include threshold-only penalties once for each positive threshold penalty.
                 if [ "$i" -eq "$start" ]; then
                     fp=0
 
@@ -205,7 +211,8 @@ for tree in 16 32 64 128 256; do
                         output_model="$toad_file" || exit 1
                 fi
 
-
+                # Include feature-only penalties once for each positive feature penalty.
+                # Restore fp because the preceding branch may have set it to zero.
               if [ "$j" -eq "$start" ]; then
                 fp=$("$BASE_PY" -c "print(float(2**$i))") || exit 1
                 tp=0

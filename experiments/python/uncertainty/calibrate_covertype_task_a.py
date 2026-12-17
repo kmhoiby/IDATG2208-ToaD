@@ -205,6 +205,9 @@ def calibrate_model(model_path, X_valid, y_valid):
 
     classifier = BoosterClassifier(model_path)
 
+    # Freeze the trained classifier so calibration does not retrain it.
+    # Fit only the probability calibration mapping on the independent
+    # validation partition, leaving the test set untouched.
     calibrator = CalibratedClassifierCV(
         estimator=FrozenEstimator(classifier),
         method="sigmoid",

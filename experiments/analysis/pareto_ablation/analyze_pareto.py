@@ -136,6 +136,9 @@ def aggregate_configurations(df, config_keys, metric):
 
 def find_pareto_front(df, maximize=False):
     """Identify non-dominated configurations using mean objectives."""
+    # Determine dominance using the mean memory and performance objectives.
+    # Confidence intervals describe uncertainty but are not used to determine
+    # whether one configuration dominates another.
     memory = df["memory_kib_mean"].to_numpy()
     performance = df["metric_mean"].to_numpy()
 
