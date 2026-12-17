@@ -247,3 +247,88 @@ The fresh clone test verifies dependency installation, clean compilation, datase
 The full experiment pipeline was checked using dry-run mode but has not been executed end-to-end from a fresh clone. Fresh clone validation was performed on Windows; equivalent validation under Linux or WSL has not been completed.
 
 Existing compiler warnings were retained to avoid unnecessary modifications to the authors' implementation. Bitwise reproducibility of model files and predictions across environments was not established.
+
+## 10. Final Integration and Extended Reproduction Validation
+
+Following the successful fresh clone build and smoke tests, additional experiment components were reproduced in the isolated local clone on 16–17 December 2026.
+
+During the technical review of the unified pipeline, the California Housing uncertainty evaluation step was found to be missing after quantile model training. This was corrected in commit `372a2b9`, adding one evaluation command per seed.
+
+The final pipeline contains 427 planned experiment commands, compared with 422 in the initial integration version.
+
+### Extended functional validation
+
+Selected experiment configurations were independently retrained and evaluated using the executable compiled in the fresh clone and its Python 3.12.10 environment.
+
+| Experiment | Dataset | Validation scope | Result |
+|---|---|---|---|
+| Quantile regression | California Housing | Seed 42, 45 trained models and 15 evaluated configurations | PASS |
+| Label noise robustness | California Housing | Seed 42, 10% label noise, 15 models | PASS |
+| Label noise robustness | Covertype | Seed 42, 10% label noise, 15 models | PASS |
+| Clean textbook baseline | California Housing | Seed 42, 18 final configurations | PASS |
+| Clean textbook baseline | Covertype | Seed 42, 18 final configurations | PASS |
+| Textbook baseline robustness | California Housing | Seed 42, 10% label noise, two final configurations | PASS |
+| Textbook baseline robustness | Covertype | Seed 42, 10% label noise, two final configurations | PASS |
+| Post-hoc probability calibration | Covertype | Seed 42, LightGBM and ToaD, before and after calibration | PASS |
+| Pareto and penalty ablation analysis | California Housing | Regeneration using retained five-seed aggregate results | PASS |
+| Pareto and penalty ablation analysis | Covertype | Regeneration using retained five-seed aggregate results | PASS |
+
+The reproduced training and evaluation results were compared against the corresponding original experimental results. All compared result tables from the selected retraining experiments matched exactly at the parsed numerical and tabular level.
+
+Some California Housing result files were also byte-identical to their original counterparts. Exact numerical equality does not necessarily imply byte-identical CSV serialization, model files or generated figures.
+
+The Pareto and penalty ablation analyses were regenerated using the retained aggregate results for both datasets. These tests validate the analysis components without requiring additional model training.
+
+### Additional validation workload
+
+| Experiment | Training runs |
+|---|---:|
+| Fresh clone smoke tests | 4 |
+| California Housing quantile regression | 45 |
+| Label noise robustness, both datasets | 30 |
+| Clean textbook baseline, both datasets | 74 |
+| Textbook baseline robustness, both datasets | 10 |
+| Covertype probability calibration | 2 |
+| **Total** | **165** |
+
+The textbook baseline training counts include feature-ranking models, validation models and final model refitting.
+
+These additional training runs were performed for integration validation and are separate from the historical experimental workload reported in Sections 5 and 6. Their complete elapsed training and evaluation times were not aggregated into the historical compute totals.
+
+All additional validation runs used CPU-based training. GPU usage remained zero.
+
+### Preservation of original results
+
+The extended validation was performed in an isolated local clone to avoid overwriting the original experiment artifacts.
+
+The regenerated Pareto and ablation artifacts were restored to their original tracked versions after comparison. Both the source repository and the isolated clone had clean Git working trees following the functional validation.
+
+The original experimental results were retained for the final submission.
+
+### Final reproduction status
+
+The integrated repository provides a single-command entry point for both datasets and all experimental tasks, using fixed seeds 42–46 and pinned direct Python dependencies.
+
+The following aspects have been validated:
+
+- Fresh Python environment installation and dependency consistency.
+- Clean compilation of the CPU-based LightGBM-ToaD executable.
+- Dataset generation for both datasets.
+- Basic LightGBM and ToaD training and evaluation.
+- Selected uncertainty, robustness, textbook baseline and calibration experiments.
+- Pareto-front and penalty ablation analysis for both datasets.
+- Dry-run execution planning for 427 commands.
+- Preservation of existing experimental results.
+- Documentation references to all 60 explicitly referenced Python scripts in the experiment README.
+
+A complete uninterrupted execution of `bash run_all.sh` from a fresh clone has not been performed. The extended functional tests cover selected configurations and experiment components rather than every configuration across all five seeds.
+
+The full analysis-only pipeline has not been independently executed from a fresh clone containing all required local experiment artifacts.
+
+Fresh clone validation was conducted on Windows using Git Bash. Equivalent end-to-end validation on Linux or WSL has not been completed.
+
+The reported memory measurements represent estimated model storage requirements rather than measured runtime memory consumption.
+
+The historical compute measurements remain unchanged. Complete project wall-clock time, CPU core-hours and energy consumption were not measured.
+
+**Final GPU usage: 0 GPU-hours.**
