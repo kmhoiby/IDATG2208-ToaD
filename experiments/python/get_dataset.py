@@ -4,25 +4,53 @@ import sklearn.datasets as datasets
 import numpy as np
 import wget, bz2
 import os
-from ucimlrepo import fetch_ucirepo
-from sklearn.preprocessing import LabelEncoder
 import ssl
 ssl._create_default_https_context = ssl._create_unverified_context
 
-def fetch_data(data, target, name, flatten=False):
-    X_train, X_test, y_train, y_test = train_test_split(data, target, test_size=0.2, random_state=42)
+
+def fetch_data(data, target, name, flatten=False, seed=42):
+    # Create a separate directory for each seed
+    output_dir = os.path.join(directory, f"seed_{seed}")
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Split the dataset using the selected seed
+    X_train, X_test, y_train, y_test = train_test_split(
+        data, target, test_size=0.2, random_state=seed
+    )
+
+    # Flatten labels if necessary
     if flatten:
-        datasets.dump_svmlight_file(X_train, y_train.flatten(), os.path.join(directory, name + '.train'), zero_based=False)
-        datasets.dump_svmlight_file(X_test, y_test.flatten(), os.path.join(directory, name + '.test'), zero_based=False)
-    else:
-        datasets.dump_svmlight_file(X_train, y_train, os.path.join(directory, name + '.train'), zero_based=False)
-        datasets.dump_svmlight_file(X_test, y_test, os.path.join(directory, name + '.test'), zero_based=False)
+        y_train = y_train.flatten()
+        y_test = y_test.flatten()
+
+    # Save training and test data
+    datasets.dump_svmlight_file(
+        X_train, y_train,
+        os.path.join(output_dir, name + ".train"),
+        zero_based=False
+    )
+
+    datasets.dump_svmlight_file(
+        X_test, y_test,
+        os.path.join(output_dir, name + ".test"),
+        zero_based=False
+    )
+
 
 # main function:
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description='Get datasets for experiments')
-    parser.add_argument('--directory', type=str, default='../data', help='Directory to save datasets')
+    parser.add_argument(
+        '--directory',
+        type=str,
+        default=os.path.abspath(
+            os.path.join(os.path.dirname(__file__), '..', 'data')
+        ),
+        help='Directory to save datasets'
+    )
+    parser.add_argument('--dataset', type=str, choices=['covtype', 'california_housing'], required=True, help='Dataset to prepare')
+    parser.add_argument('--seed', type=int, default=42, help='Random seed for dataset splitting')
     args = parser.parse_args()
     directory = args.directory
 
@@ -31,8 +59,16 @@ if __name__ == "__main__":
 
     ########################
     # Covtype dataset https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/binary.html
-    if not os.path.exists(directory + '/covtype.test'):
-        path = wget.download('https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/binary/covtype.libsvm.binary.bz2', os.path.join(directory, 'covtype.libsvm.binary.bz2'))
+    if args.dataset == "covtype" and not all (os.path.exists(os.path.join(directory, f"seed_{args.seed}", filename)) for filename in ["covtype.train", "covtype.test"]):
+
+        # Download the dataset only if it is not already available
+        compressed_file = os.path.join(directory, "covtype.libsvm.binary.bz2")
+
+        if not os.path.exists(compressed_file):
+            wget.download(
+                "https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/binary/covtype.libsvm.binary.bz2",
+                compressed_file
+            )
 
         with bz2.open(os.path.join(directory, 'covtype.libsvm.binary.bz2')) as f:
             # Decompress data from file
@@ -48,71 +84,12 @@ if __name__ == "__main__":
         ids = np.where(covtype_libsvm[1] == 2)
         covtype_libsvm[1][ids]=1
 
-        fetch_data(covtype_libsvm[0], covtype_libsvm[1], 'covtype')
-        os.remove(os.path.join(directory, 'covtype.libsvm.binary.bz2'))
-        os.remove(os.path.join(directory, 'covtype.libsvm.binary'))
+        fetch_data(covtype_libsvm[0], covtype_libsvm[1], 'covtype', seed=args.seed)
 
     ########################
     # California housing dataset https://scikit-learn.org/dev/modules/generated/sklearn.datasets.fetch_california_housing.html
-    if not os.path.exists(directory + '/california_housing.test'):
+    if args.dataset == "california_housing" and not all(os.path.exists(os.path.join(directory, f"seed_{args.seed}", filename)) for filename in ["california_housing.train", "california_housing.test"]):
         housing = datasets.fetch_california_housing()
-        fetch_data(housing.data, housing.target, 'california_housing')
+        fetch_data(housing.data, housing.target, 'california_housing', seed=args.seed)
 
-    ########################
-    # kin8nm dataset https://k8sapi.openml.org/d/189
-    if not os.path.exists(directory + 'kin8nm.test'):
-        kin8nm = datasets.fetch_openml(data_id=189)
-        fetch_data(kin8nm.data, kin8nm.target, 'kin8nm')
-
-    ########################
-    # Mushroom dataset https://archive.ics.uci.edu/dataset/73/mushroom
-    if not os.path.exists(directory + '/mushroom.test'):
-        mushroom = fetch_ucirepo(id=73)
-
-        X = mushroom.data.features
-        y = mushroom.data.targets
-        X = X.apply(LabelEncoder().fit_transform).to_numpy()
-        y = y.apply(LabelEncoder().fit_transform).to_numpy()
-        fetch_data(X, y, 'mushroom', True)
-
-    ########################
-    # chess kr-vs-kp dataset https://archive.ics.uci.edu/dataset/22/chess+king+rook+vs+king+pawn
-    if not os.path.exists(directory + '/kr-vs-kp.test'):
-        chess = fetch_ucirepo(id=22)
-
-        X = chess.data.features
-        y = chess.data.targets
-        X = X.apply(LabelEncoder().fit_transform).to_numpy()
-        y = y.apply(LabelEncoder().fit_transform).to_numpy()
-        fetch_data(X, y, 'kr-vs-kp', True)
-
-    ########################
-    # breastcancer wisconsin (diagnostic) https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic
-    if not os.path.exists(directory + '/breastcancer.test'):
-        breastcancer = fetch_ucirepo(id=17)
-
-    X = breastcancer.data.features
-    y = breastcancer.data.targets
-    X = X.to_numpy()
-    y = y.apply(LabelEncoder().fit_transform).to_numpy()
-    fetch_data(X, y, 'breastcancer', True)
-
-########################
-# wine quality https://archive.ics.uci.edu/dataset/186/wine+quality
-if not os.path.exists(directory + '/wine.test'):
-    wine = fetch_ucirepo(id=186)
-
-    X = wine.data.features
-    y = wine.data.targets
-    X = X.to_numpy()
-    y = y.apply(LabelEncoder().fit_transform).to_numpy()
-    fetch_data(X, y, 'wine', True)
-
-if not os.path.exists(directory + '/covtype_multi.test'):
-    covtype = fetch_ucirepo(id=31)
-
-    X = covtype.data.features
-    y = covtype.data.targets
-    X = X.to_numpy()
-    y = y.apply(LabelEncoder().fit_transform).to_numpy()
-    fetch_data(X, y, 'covtype_multi', True)
+    print(f"Dataset preparation completed: {args.dataset}, seed {args.seed}")

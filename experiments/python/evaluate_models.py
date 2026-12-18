@@ -1,13 +1,14 @@
 import os
+import tempfile
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.colors
 import re
 import argparse
-import os
 import lightgbm as lgb
 from sklearn.metrics import accuracy_score, roc_auc_score, mean_squared_error, r2_score
+from sklearn.datasets import load_svmlight_file
 
 def GetValueFromOut(filename, key):
     input = open(filename, "r")
@@ -18,6 +19,11 @@ def GetValueFromOut(filename, key):
     return ret
 
 def GetValueFromOutBits(filename):
+    """Estimate compact ToaD model storage in bits from the training log.
+
+    The estimate combines the reported storage components and does not
+    represent measured runtime memory consumption.
+    """
     key1_pattern = r'Bits Bool Thresholds:\s*(\d+)'
     key2_pattern = r'Bits float thresholds:\s*(\d+)'
     key3_pattern = r'Bits References inside Trees:\s*(\d+)'
@@ -25,11 +31,11 @@ def GetValueFromOutBits(filename):
     key5_pattern = r'Bits Feature float leaves:\s*(\d+)'
 
     with open(filename, "r") as input:
-        ret1 = 0.0
-        ret2 = 0.0
-        ret3 = 0.0
-        ret4 = 0.0
-        ret5 = 0.0
+        ret1 = None
+        ret2 = None
+        ret3 = None
+        ret4 = None
+        ret5 = None
 
         for line in input:
             match1 = re.search(key1_pattern, line)
@@ -48,20 +54,30 @@ def GetValueFromOutBits(filename):
                 ret4 = float(match4.group(1))
             if match5:
                 ret5 = float(match5.group(1))
-    return ret1 + ret2 + ret3 + ret4 + ret5
+    values = [ret1, ret2, ret3, ret4, ret5]
+
+    if any(value is None for value in values):
+        raise ValueError(
+            f"Missing memory measurements in {filename}"
+        )
+    return sum(values)
 
 def GetValueFromTXT(filename, key, sum_up=False):
+    """Extract a stored parameter or statistic from a LightGBM model file.
+
+    When sum_up is enabled, aggregate matching values across the model file.
+    """
     input = open(filename, "r")
     ret = 0.0
     for line in input.readlines():
-        if key + '=' in line:
+        if line.startswith(key + '='):
             if key == 'objective':
                 ret = line.split(key+'=')[-1]
             elif sum_up:
                 ret += float(line.split(key+'=')[-1])
             else:
                 ret = float(line.split(key+'=')[-1])
-        elif key + ': ' in line and key != 'num_leaves':
+        elif line.startswith('[' + key + ': ') and key != 'num_leaves':
             try:
                 ret = float(line.split(key+': ')[-1][:-2])
             except:
@@ -69,7 +85,36 @@ def GetValueFromTXT(filename, key, sum_up=False):
     return ret
 
 def calcAccuracy(model_path, data_path, classes=1, label_column=None):
+    """Evaluate a trained model using dataset-specific prediction metrics.
+
+    Regression models are evaluated using RMSE and R², while binary
+    classification models are evaluated using accuracy and ROC AUC.
+    """
+    # Fix the path automatically if it does not exist.
+    if not os.path.exists(data_path):
+        if os.path.exists(os.path.join('experiments', data_path)):
+            data_path = os.path.join('experiments', data_path)
     model = lgb.Booster(model_file=model_path)
+
+    # Preserve the one-based LIBSVM indices used during training.
+    # The unused column at index zero must be retained for prediction.
+    # Explicitly specify the model's feature count to preserve dimensions
+    # even when the test data contains no entries for the final feature.
+    if classes == 1 and not data_path.endswith('.csv'):
+        X_test, y_true = load_svmlight_file(
+            data_path,
+            zero_based=True,
+            n_features=model.num_feature(),
+        )
+
+        y_pred = model.predict(X_test)
+
+        other = roc_auc_score(y_true, y_pred)
+        accuracy = accuracy_score(
+            y_true, (y_pred > 0.5).astype(int)
+        )
+
+        return accuracy, other
 
     if data_path.endswith('.csv'):
         df = pd.read_csv(data_path, header=None)
@@ -78,18 +123,24 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
         test_data = lgb.Dataset(data_path, free_raw_data=False)
     test_data.construct()
 
-    y_pred = model.predict(test_data.get_data(), predict_disable_shape_check=True)
+    y_pred = model.predict(test_data.get_data())
 
 
     if classes == 0: # regression
         other = r2_score(test_data.get_label(), y_pred)
-        accuracy = mean_squared_error(test_data.get_label(), y_pred)
+        accuracy = np.sqrt(mean_squared_error(test_data.get_label(), y_pred))
     elif classes > 1:
         other = roc_auc_score(test_data.get_label(), y_pred, multi_class='ovo')
         accuracy = accuracy_score(test_data.get_label(), np.argmax(y_pred, axis=1))
+
     else:
-        other = roc_auc_score(test_data.get_label(), y_pred)
-        accuracy = accuracy_score(test_data.get_label(), (y_pred > 0.5).astype(int))
+        if data_path.endswith('.csv'):
+            y_true = test_data.get_label()
+
+        other = roc_auc_score(y_true, y_pred)
+        accuracy = accuracy_score(
+            y_true, (y_pred > 0.5).astype(int)
+        )
 
     return accuracy, other
 def extract_key(filename):
@@ -111,7 +162,7 @@ def extract_key(filename):
     return (datams, fp, tp, tree, depth)
 
 # keyword is the substring of the filename to search for in model.txt and .out files
-def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=True, get_baseline=True, directory='', model_dir='models', result_dir='results'):
+def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=True, get_baseline=True, directory='', model_dir='models', result_dir='results', project_dir='.'):
     """Evaluates the model files that end with the specified keyword in the filename and plots various metrics.
     keyword : str
         The keyword to identify the model files.
@@ -131,7 +182,27 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     str
         The filename of the saved DataFrame in CSV format.
     """
-    sorted_dir = sorted(os.listdir(os.path.join(project_dir, model_dir, directory)), key=extract_key)#, float("0."+x.split(".")[2])))
+    model_path = os.path.join(project_dir, model_dir, directory)
+
+    sorted_dir = sorted(
+        os.listdir(model_path),
+        key=extract_key
+    )
+
+    # Include baseline models from their separate directory
+    if get_baseline:
+        baseline_path = os.path.join(
+            project_dir, model_dir, directory + '-baseline'
+        )
+
+        sorted_dir += [
+            os.path.join(baseline_path, fn)
+            for fn in sorted(
+                os.listdir(baseline_path),
+                key=extract_key
+            )
+            if fn.endswith('.txt')
+        ]
     setting_value = []
     accuracies = []
     logloss = []
@@ -147,6 +218,13 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
     num_iterations = []
     max_depth = []
     tinygbdt_forestsize = []
+    model_types = []
+    rmse_values = []
+    mse_values = []
+    r2_values = []
+    roc_values = []
+    memory_bits = []
+    seed_values = []
     num_classes = 0
     objective = ""
     data = ""
@@ -155,14 +233,54 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         df_key = ''
 
     for fn in sorted_dir:
-        filepath = os.path.join(project_dir, model_dir, directory, fn)
-        if fn.endswith(".out") or (get_baseline and fn.endswith("baseline.out")):
-            logloss.append(GetValueFromOut(filepath, 'logloss'))
-            rmse.append(GetValueFromOut(filepath, 'rmse'))
-            no_features.append(GetValueFromOut(filepath, '#features'))
-            no_thresholds.append(GetValueFromOut(filepath, '#thresholds'))
-            our_bits.append(GetValueFromOutBits(filepath))
-        if fn.endswith(".txt") or (get_baseline and fn.endswith("baseline.txt")):
+
+        # Only evaluate model files
+        if not fn.endswith(".txt"):
+            continue
+
+        is_baseline = os.path.dirname(fn) != ''
+
+        if is_baseline:
+            filepath = fn
+            model_types.append('LightGBM')
+        else:
+            filepath = os.path.join(
+                project_dir, model_dir, directory, fn
+            )
+            model_types.append('ToaD')
+
+        # Find the corresponding log file
+        out_filepath = os.path.splitext(filepath)[0] + '.out'
+
+        if not os.path.exists(out_filepath) and not is_baseline:
+            out_filepath = out_filepath.replace(
+                directory + 'ms-',
+                directory + '-ms-'
+            )
+
+        if not os.path.exists(out_filepath):
+            raise FileNotFoundError(out_filepath)
+
+        # Verify that training completed successfully
+        with open(out_filepath, "r") as log:
+            if "Finished training" not in log.read():
+                raise RuntimeError(
+                    f"Incomplete training: {out_filepath}"
+                )
+
+        logloss.append(GetValueFromOut(out_filepath, 'logloss'))
+        rmse.append(GetValueFromOut(out_filepath, 'rmse'))
+
+        if is_baseline:
+            no_features.append(np.nan)
+            no_thresholds.append(np.nan)
+            our_bits.append(np.nan)
+        else:
+            no_features.append(GetValueFromOut(out_filepath, '#features'))
+            no_thresholds.append(GetValueFromOut(out_filepath, '#thresholds'))
+            our_bits.append(GetValueFromOutBits(out_filepath))
+
+        if fn.endswith(".txt"):
             no_trees.append(GetValueFromTXT(filepath, 'Tree')+1)
             setting_value.append(GetValueFromTXT(filepath, keyword))
             no_leaves.append(GetValueFromTXT(filepath, 'num_leaves', sum_up=True))
@@ -172,22 +290,93 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
             tinygbdt_penalty_feature.append(GetValueFromTXT(filepath, 'tinygbdt_penalty_feature'))
             tinygbdt_penalty_split.append(GetValueFromTXT(filepath, 'tinygbdt_penalty_split'))
             tinygbdt_forestsize.append(GetValueFromTXT(filepath, 'tinygbdt_forestsize'))
+            # Validate baseline configuration
+            if is_baseline:
+                if (
+                    tinygbdt_forestsize[-1] != 0
+                    or tinygbdt_penalty_feature[-1] != 0
+                    or tinygbdt_penalty_split[-1] != 0
+                ):
+                    raise ValueError(
+                        f"Invalid LightGBM baseline: {filepath}"
+                    )
+
+                memory_bits.append(lgb_bits[-1])
+            else:
+                memory_bits.append(our_bits[-1])
+
+            if not np.isfinite(memory_bits[-1]) or memory_bits[-1] <= 0:
+                raise ValueError(
+                    f"Invalid memory measurement: {filepath}"
+                )
             num_classes =  GetValueFromTXT(filepath, 'num_class')
             valid_data = GetValueFromTXT(filepath, 'valid')
             label_column = GetValueFromTXT(filepath, 'label_column')
-            objective =  GetValueFromTXT(filepath, 'objective')
+            objective =  GetValueFromTXT(filepath, 'objective').strip()
             print(filepath)
             print(valid_data)
+            accuracy = np.nan
+            rmse_py = np.nan
+            mse = np.nan
+            r2 = np.nan
+            roc = np.nan
+
             if objective == 'multiclass':
-                accuracy, roc = calcAccuracy(filepath, valid_data, classes=num_classes)
+                accuracy, roc = calcAccuracy(
+                    filepath, valid_data, classes=int(num_classes)
+                )
+
             elif objective == 'binary':
-                accuracy, roc = calcAccuracy(filepath, valid_data, classes=num_classes)
+                accuracy, roc = calcAccuracy(
+                    filepath, valid_data, classes=int(num_classes)
+                )
+
             elif objective == 'regression':
-                rmse_py, accuracy = calcAccuracy(filepath, valid_data, classes=0, label_column=label_column)
+                rmse_py, r2 = calcAccuracy(
+                    filepath, valid_data,
+                    classes=0,
+                    label_column=label_column
+                )
+                mse = rmse_py ** 2
+
+            else:
+                raise ValueError(f"Unknown objective: {objective}")
+
             accuracies.append(accuracy)
+            rmse_values.append(rmse_py)
+            mse_values.append(mse)
+            r2_values.append(r2)
+            roc_values.append(roc)
+            seed_values.append(
+                int(GetValueFromTXT(filepath, 'seed'))
+            )
             data = GetValueFromTXT(filepath, 'data')
         else:
             continue
+
+    for name, arr in {
+        "no_trees": no_trees,
+        "max_trees": num_iterations,
+        "max_depth": max_depth,
+        "no_features": no_features,
+        "no_thresholds": no_thresholds,
+        "no_leaves": no_leaves,
+        "our_bits": our_bits,
+        "lgb_bits": lgb_bits,
+        "accuracy": accuracies,
+        "pen_feature": tinygbdt_penalty_feature,
+        "pen_split": tinygbdt_penalty_split,
+        "forestsize": tinygbdt_forestsize,
+        "model": model_types,
+        "rmse": rmse_values,
+        "mse": mse_values,
+        "r2": r2_values,
+        "roc_auc": roc_values,
+        "memory_bits": memory_bits,
+        "seed": seed_values,
+    }.items():
+        print(name, len(arr))
+
 
 
     df = pd.DataFrame({
@@ -202,8 +391,40 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
         'accuracy': accuracies,
         'tinygbdt_penalty_feature': tinygbdt_penalty_feature,
         'tinygbdt_penalty_split': tinygbdt_penalty_split,
-	'tinygbdt_forestsize': tinygbdt_forestsize
+        'tinygbdt_forestsize': tinygbdt_forestsize,
+
+        # Additional columns for the portfolio project
+        'model': model_types,
+        'rmse': rmse_values,
+        'mse': mse_values,
+        'r2': r2_values,
+        'roc_auc': roc_values,
+        'memory_bits': memory_bits,
+        'seed': seed_values
     })
+
+    # Verify that each model configuration is unique
+    configuration_columns = [
+        'seed',
+        'model',
+        'max_trees',
+        'max_depth',
+        'tinygbdt_penalty_feature',
+        'tinygbdt_penalty_split',
+        'tinygbdt_forestsize'
+    ]
+
+    duplicates = df.duplicated(
+        subset=configuration_columns,
+        keep=False
+    )
+
+    if duplicates.any():
+        raise ValueError(
+            "Duplicate model configurations found:\n"
+            + df.loc[duplicates, configuration_columns]
+            .to_string(index=False)
+        )
 
     df_filename = (keyword
                    +'_'+str(objective)
@@ -215,19 +436,36 @@ def plotMetrics(keyword, df_key='', log_scale=False, dataset=None, dont_plot=Tru
                    + '_maxsize'+str(tinygbdt_forestsize)
                    +'_logscale'+str(log_scale)
                    +'.csv')
-    
-    res_dir = os.path.join(project_dir, result_dir, directory)
-    if not os.path.exists(res_dir):
-        os.makedirs(res_dir)  
-    # df.to_csv(os.path.join(res_dir, df_filename), index=False)
-    df.to_csv(os.path.join(res_dir, 'last.csv'), index=False)
 
- 
+    res_dir = os.path.join(project_dir, result_dir, directory)
+    os.makedirs(res_dir, exist_ok=True)
+
+    output_file = os.path.join(res_dir, 'results.csv')
+
+    # Write to a temporary file before replacing the final CSV
+    with tempfile.NamedTemporaryFile(
+        mode='w',
+        suffix='.csv',
+        dir=res_dir,
+        delete=False
+    ) as tmp:
+        temp_file = tmp.name
+
+    try:
+        df.to_csv(temp_file, index=False)
+        os.replace(temp_file, output_file)
+    finally:
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
+
+    return output_file
+
+
 parser = argparse.ArgumentParser(description="Name of the dataset")
 parser.add_argument('dataset', type=str, help='the datasetname', )
 parser.add_argument('--model_dir', type=str, default='models', help='model folder name')
 parser.add_argument('--result_dir', type=str, default='results', help='result folder name')
-parser.add_argument('--project_dir', type=str, default='$WORK/toad', help='top level folder to save project results, e.g. /scratch or $WORK for HPC')
+parser.add_argument('--project_dir', type=str, default='experiments', help='top level folder to save project results')
 args = parser.parse_args()
 
 # You can access the arguments using args.string_arg and args.directory

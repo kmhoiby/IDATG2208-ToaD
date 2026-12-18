@@ -477,3 +477,16 @@ experiments/Output/*
 experiments/plots/*
 experiments/models/*
 experiments/data/*
+
+# Exclude the local python environment
+.venv-run/
+
+# Local WSL Python environment
+.venv-run-wsl/
+
+# Temporary robustness result backups
+/experiments/analysis/california_housing_robustness_before_*.csv
+/experiments/analysis/california_housing_robustness_combined_backup.csv
+
+# Local dataset reproducibility checksums
+/*_checksums.txt
