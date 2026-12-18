@@ -157,6 +157,9 @@ def calculate_comparisons(df, metric, maximize):
 
 def calculate_interactions(df, metric, maximize):
     """Calculate the factorial interaction between both penalties."""
+    # The factorial interaction measures whether the combined effect
+    # differs from the sum of the individual penalty effects.
+    # A value near zero indicates approximately additive effects.
     toad = df[df["model"] == "ToaD"]
 
     performance = toad.pivot(
@@ -194,6 +197,8 @@ def calculate_interactions(df, metric, maximize):
 
 def summarize_by_seed(df, group_keys, value_columns):
     """Average configurations within seeds before estimating uncertainty."""
+    # Treat seeds as the units of replication rather than individual
+    # tree-depth configurations, which share the same dataset split.
     seed_means = (
         df.groupby(group_keys + ["seed"])[value_columns]
         .mean()

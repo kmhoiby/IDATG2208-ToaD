@@ -1,7 +1,7 @@
-wget
-ucimlrepo
-matplotlib
-lightgbm
-scikit-learn
-numpy
-pandas
+wget==3.2
+ucimlrepo==0.0.7
+matplotlib==3.11.2
+lightgbm==4.7.0
+scikit-learn==1.9.1
+numpy==2.5.5
+pandas==3.1.2

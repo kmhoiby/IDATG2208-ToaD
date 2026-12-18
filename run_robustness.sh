@@ -29,7 +29,8 @@ if [ "$#" -lt 4 ] || [ "$#" -gt 5 ]; then
 fi
 
 
-if [ "$dataset" != "california_housing" ]; then
+# Support both regression and binary classification datasets.
+if [ "$dataset" != "california_housing" ] && [ "$dataset" != "covtype" ]; then
     echo "Unsupported dataset: $dataset"
     exit 1
 fi
@@ -192,8 +193,16 @@ mkdir -p "$model_dir/${dataset}"
 mkdir -p "$model_dir/${dataset}-baseline"
 
 ms=6400000
-objective=regression
-metric=rmse
+
+# Select the training objective and metric for each dataset.
+if [ "$dataset" = "covtype" ]; then
+    objective=binary
+    metric=binary_logloss
+else
+    objective=regression
+    metric=rmse
+fi
+
 
 COMMON="config=train.conf objective=$objective metric=$metric train_data=$data_dir/${dataset}.train valid_data=$data_dir/${dataset}.test seed=$seed num_threads=8"
 

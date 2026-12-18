@@ -59,7 +59,7 @@ if __name__ == "__main__":
 
     ########################
     # Covtype dataset https://www.csie.ntu.edu.tw/~cjlin/libsvmtools/datasets/binary.html
-    if args.dataset == "covtype" and not all (os.path.exists(os.path.join(directory, f"seed_{args.seed}", filename)) for filename in ["convtype.train", "covtype.test"]):
+    if args.dataset == "covtype" and not all (os.path.exists(os.path.join(directory, f"seed_{args.seed}", filename)) for filename in ["covtype.train", "covtype.test"]):
 
         # Download the dataset only if it is not already available
         compressed_file = os.path.join(directory, "covtype.libsvm.binary.bz2")

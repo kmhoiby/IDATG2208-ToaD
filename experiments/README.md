@@ -19,6 +19,39 @@ Prerequisites for building the project can be found in the [LightGBM documentati
 
 Depending on the system, training and evaluating all model configurations may take several hours or days.
 
+### Unified reproduction entry point
+
+From the repository root, with Bash, Git, Python, CMake and a supported C++ compiler installed:
+
+```bash
+bash run_all.sh
+```
+
+The default mode builds or reuses the CPU executable, creates or reuses `.venv-run`, installs the pinned direct dependencies in `experiments/python/requirements.txt`, and runs both datasets across seeds 42–46 through Tasks E–A.
+
+| Mode | Purpose |
+|---|---|
+| `--full` | Full reproduction (default) |
+| `--setup-only` | Prepare Python and the C++ executable |
+| `--dry-run` | Print the planned experiment commands without executing them |
+| `--smoke` | Train and evaluate two small models per dataset in a temporary directory |
+| `--analysis-only` | Regenerate analyses using existing experiment artifacts |
+| `--help` | Display usage |
+
+The current dry run lists 427 commands. Analysis-only mode requires the relevant local datasets, models, logs and raw results; the retained aggregate CSVs alone are not sufficient for every analysis.
+
+For individual commands below, use the project Python environment. On Windows Git Bash:
+
+```bash
+export PY="$PWD/.venv-run/Scripts/python.exe"
+export LGBM="$PWD/Release/lightgbm.exe"
+export MPLBACKEND=Agg
+```
+
+On Linux, use `.venv-run/bin/python` and the actual compiled executable path instead. Commands using `python` assume the environment is activated. All commands start at the repository root unless otherwise indicated.
+
+Run logs and elapsed wall-clock times are recorded under `experiments/results/run_logs/`. See [COMPUTE_REPORT.md](../COMPUTE_REPORT.md) for hardware, software, compute usage and reproduction validation.
+
 ### Getting datasets
 
 The `experiments/python/get_dataset.py` script downloads and prepares the datasets using an 80/20 training-test split.
@@ -239,7 +272,7 @@ python experiments/analysis/baseline/compare_penalties.py california_housing
 For Covertype:
 
 ```bash
-python experiments/analysis/baseline/compare_penalties.py covtype
+python experiments/analysis/baseline/compare_covertype_penalties.py
 ```
 
 ToaD models are compared with LightGBM baseline models using the same seed, number of trees and maximum depth.
@@ -251,7 +284,9 @@ The analysis reports:
 - Differences in dataset-specific performance metrics.
 - Mean and standard deviation across five seeds.
 
-Results are stored in dataset-specific penalty comparison CSV files.
+Results are stored in dataset-specific penalty comparison CSV files. The legacy Covertype penalty comparison's `size_reduction_pct` uses conventional `lgb_bits` for both model families, rather than the compact ToaD estimate. Use `memory_bits` for cross-family compact-memory comparisons, including the Task A analysis.
+
+The common combiner prefers integrated `results.csv` files and supports the older Covertype `last.csv` layout as a fallback.
 
 ### Plotting results
 
@@ -506,6 +541,23 @@ The combined results are saved to:
 
 The complete file contains 750 model results.
 
+### Covertype robustness (Task D)
+
+Covertype uses the same three model sizes, five variants, ten scenarios and five seeds (750 models). Label noise flips binary training labels rather than adding continuous target noise. Distribution shift uses wilderness areas: the shifted training set is drawn from area 1, and both matched models are evaluated on area 3, with 7,000 training observations in each condition. The other perturbations follow the shared robustness design.
+
+To reproduce all scenarios, use the preceding loop with `DATASET="covtype"`. The dataset-specific files coexist in the same scenario and seed directories.
+
+```bash
+python experiments/analysis/baseline/combine_results.py covtype
+python experiments/analysis/baseline/compare_covertype_penalties.py
+python experiments/analysis/baseline/plot_accuracy_memory.py
+python experiments/analysis/baseline/plot_covertype_compact_representation.py
+python experiments/analysis/robustness/combine_covertype_robustness_results.py
+python experiments/analysis/robustness/plot_covertype_robustness.py
+```
+
+The combined robustness results contain 750 rows and are stored in `experiments/analysis/results/covtype/robustness/covertype_robustness_combined.csv`. Classification comparisons use accuracy and ROC AUC.
+
 ### Robustness reference models
 
 The irrelevant feature, label noise and reduced training data experiments are compared with their corresponding original clean models.
@@ -644,7 +696,7 @@ The results are descriptive and based on five random seeds. Standard deviations 
 
 Model memory measurements represent estimated model storage requirements, not measured runtime RAM consumption.
 
-The complete pipeline has not yet been independently reproduced from a fresh repository clone.
+Selected experiments have been reproduced from a fresh local clone, but the complete pipeline has not been executed end to end in that clone. See the final reproduction validation section.
 
 ## Uncertainty Analysis – California Housing
 
@@ -681,6 +733,7 @@ For a single seed:
 
 ```bash
 bash run_uncertainty.sh ./Release/lightgbm.exe california_housing 42
+"$PY" experiments/python/uncertainty/evaluate_uncertainty.py --seed 42
 ```
 
 To train and evaluate all five seeds on Windows using Git Bash:
@@ -783,6 +836,17 @@ These require the separately generated smoke test models.
 - Memory values are representation estimates rather than measured runtime memory consumption.
 - Leaf memory validation verifies one component of the ToaD memory estimate, not the complete compressed representation.
 - The selected penalty configurations were partly informed by previous experimental results.
+
+## Uncertainty Analysis – Covertype (Task C)
+
+The classification uncertainty analysis evaluates the predicted probabilities of 75 existing clean models (five seeds, three sizes and five variants). Brier score, expected calibration error (ECE) and reliability diagrams assess probability quality without fitting a post-hoc calibrator. This is distinct from the Task A calibration experiment.
+
+```bash
+python experiments/python/uncertainty/evaluate_calibration_covtype.py
+python experiments/analysis/uncertainty/plot_covertype_calibration.py
+```
+
+The retained outputs are `covtype_calibration_combined.csv` (75 model evaluations) and `covtype_reliability_bins.csv` (750 bin records) in `experiments/analysis/results/covtype/uncertainty/`. The evaluation requires the original test datasets and selected trained models.
 
 ## Failure Diagnosis – California Housing
 
@@ -890,6 +954,18 @@ Error bars represent the standard deviation across five seeds.
 - The number of trees and maximum depth vary jointly across model configurations.
 - The experiments do not isolate sensitivity to individual split thresholds.
 - The reported standard deviations are descriptive and do not establish statistical significance.
+
+## Failure Diagnosis – Covertype (Task C)
+
+The corresponding classification analysis inspects feature concentration, threshold reuse and controlled perturbations of high- and low-importance features using 75 existing models. The perturbation experiment produces 450 evaluations without additional training.
+
+```bash
+python experiments/analysis/failure_diagnosis/analyze_covertype_feature_concentration.py
+python experiments/analysis/failure_diagnosis/evaluate_covertype_feature_perturbation.py
+python experiments/analysis/failure_diagnosis/plot_covertype_failure_diagnosis.py
+```
+
+Results and figures are stored under the `covtype/failure_diagnosis/` analysis directories. The same general limitations concerning synthetic perturbations, feature importance and descriptive comparisons apply.
 
 ## Book-based compression baseline (Task B)
 
@@ -1361,13 +1437,102 @@ Results are summarised using the mean and standard deviation across five seeds.
 - Synthetic noise does not necessarily represent realistic measurement errors.
 - The reported standard deviations are descriptive and do not establish statistical significance.
 
+## Book-based compression and robustness – Covertype (Task B)
+
+The classification baseline follows the two-stage training design described for California Housing, using binary log loss for validation and 8, 16 or 32 selected features instead of 4, 6 or 8. The inner training, validation and original test sets contain 371,847, 92,962 and 116,203 observations respectively. The learning rates, depths, maximum tree count, patience and seeds follow the clean Housing grid. There are 90 final clean configurations.
+
+### Clean experiments
+
+After generating the original Covertype datasets and setting `PY` and `LGBM` as absolute paths as described above:
+
+```bash
+(
+    set -e
+    for seed in 42 43 44 45 46; do
+        "$PY" experiments/python/book_baseline/get_covertype_book_baseline_dataset.py \
+            --dataset covtype --seed "$seed"
+
+        (
+            cd experiments
+            data_dir="data/book_baseline/covtype/seed_$seed"
+            model_dir="models/book_baseline/covtype/seed_$seed/feature_ranking"
+            mkdir -p "$model_dir"
+            if [[ ! -s "$model_dir/reference.txt" ]] ||
+                ! grep -Fq "Finished training" "$model_dir/reference.out"; then
+                "$LGBM" config=train.conf objective=binary metric=binary_logloss \
+                    train_data="$data_dir/covtype.train" valid_data="" \
+                    num_iterations=128 max_depth=4 learning_rate=0.1 \
+                    early_stopping_round=0 saved_feature_importance_type=1 \
+                    tinygbdt_penalty_feature=0 tinygbdt_penalty_split=0 \
+                    tinygbdt_forestsize=0 seed="$seed" num_threads=8 \
+                    output_model="$model_dir/reference.txt" \
+                    > "$model_dir/reference.out" 2>&1
+            fi
+            test -s "$model_dir/reference.txt"
+            grep -Fq "Finished training" "$model_dir/reference.out"
+        )
+
+        "$PY" experiments/python/book_baseline/select_covertype_book_baseline_features.py --seed "$seed"
+        bash run_covertype_book_baseline.sh "$LGBM" covtype "$seed"
+        "$PY" experiments/python/book_baseline/evaluate_covertype_book_baseline.py --seed "$seed"
+    done
+)
+python experiments/analysis/book_baseline/combine_covertype_book_baseline_results.py
+python experiments/analysis/book_baseline/plot_covertype_book_comparison.py
+```
+
+Prepared data and models use `experiments/data/book_baseline/covtype/seed_<seed>/` and `experiments/models/book_baseline/covtype/seed_<seed>/`. Individual results use `experiments/results/book_baseline/seed_<seed>/covtype/results.csv`.
+
+### Robustness experiments
+
+Two configurations are evaluated: depth 2 with 8 selected features, and depth 4 with 32 selected features. Both use learning rate 0.1, a maximum of 256 trees and patience 20. Feature ranking and validation iteration selection are repeated for each scenario and seed.
+
+After generating the original Covertype robustness datasets:
+
+```bash
+(
+    set -e
+    scenarios=(
+        noise_features_4 noise_features_8 noise_features_16
+        label_noise_10 label_noise_20
+        training_subset_10 training_subset_25 training_subset_50
+        distribution_shift_control distribution_shift_shift
+    )
+    for seed in 42 43 44 45 46; do
+        for scenario in "${scenarios[@]}"; do
+            "$PY" experiments/python/book_baseline/get_covertype_book_baseline_robustness_dataset.py \
+                --scenario "$scenario" --seed "$seed"
+        done
+    done
+    bash run_covertype_book_baseline_robustness_features.sh
+    for seed in 42 43 44 45 46; do
+        for scenario in "${scenarios[@]}"; do
+            bash run_covertype_book_baseline_robustness.sh "$scenario" "$seed"
+        done
+    done
+    "$PY" experiments/python/book_baseline/evaluate_covertype_book_baseline_robustness.py
+    "$PY" experiments/python/book_baseline/compare_covertype_book_robustness.py
+)
+```
+
+The wrappers use the exported `PY` and `LGBM` paths. Robustness data and models are namespaced under `book_baseline/covtype/robustness/`. The full evaluator produces 100 final model results. The comparison uses the medium original robustness configuration for LightGBM and penalised ToaD; it does not isolate individual compression techniques.
+
+Retained CSVs in `experiments/analysis/results/covtype/book_baseline/` include:
+
+| File | Rows |
+|---|---:|
+| `covtype_book_baseline_combined.csv` | 90 |
+| `covtype_book_robustness.csv` | 100 |
+| `covtype_book_robustness_comparison.csv` | 200 |
+| `covtype_book_robustness_summary.csv` | 40 |
+
 ## Task A – Pareto fronts and penalty ablation
 
 ### Pareto analysis
 
 The Pareto analysis reuses the existing reproduction and book-based baseline results. No additional model training is required.
 
-For California Housing, the analysis includes 573 configurations evaluated across five seeds (42–46):
+For each dataset, the analysis includes 573 configurations evaluated across five seeds (42–46):
 
 - 15 LightGBM configurations.
 - 540 ToaD configurations.
@@ -1389,7 +1554,7 @@ The ablation study uses matched configurations with 16, 32, 64, 128 and 256 tree
 | ToaD (TP only) | 0 | 0.25 |
 | ToaD (FP + TP) | 16 | 0.25 |
 
-The analysis includes 375 existing models. Paired comparisons isolate the effects of compact representation, individual penalties and their combination.
+The analysis includes 375 existing models per dataset. Paired comparisons isolate the effects of compact representation, individual penalties and their combination.
 
 Configuration-level differences are averaged within each seed before calculating confidence intervals across the five seeds. Memory reduction is calculated separately for each matched pair before aggregation.
 
@@ -1414,6 +1579,8 @@ PY=".venv-run/Scripts/python.exe"
 # Generate the penalty ablation figure.
 "$PY" experiments/analysis/pareto_ablation/plot_ablation.py california_housing
 ```
+
+Repeat the four commands with `covtype` instead of `california_housing` for the classification analysis.
 
 The existing combined reproduction and book-based baseline CSV files must be available before running the analysis.
 
@@ -1449,4 +1616,43 @@ The analysis is retrospective, and the selected penalty values are partly inform
 
 Memory estimates represent model storage rather than measured runtime memory consumption.
 
-The scripts are designed to support both California Housing and Covertype. Only California Housing has been validated so far. Classifier probability calibration is handled separately for Covertype, as CalibratedClassifierCV is not applicable to the California Housing regression task.
+Both datasets have been included in the integrated Pareto and ablation regeneration tests. Covertype outputs use the corresponding `covtype/pareto_ablation/` directories.
+
+## Task A – Covertype probability calibration
+
+The calibration experiment trains standard LightGBM and ToaD (FP=16, TP=0.25) with 128 trees and maximum depth 4 for each of the five seeds. Models are fitted on the inner training partition, sigmoid calibration is fitted on the separate validation partition using `CalibratedClassifierCV` with a `FrozenEstimator`, and both uncalibrated and calibrated predictions are evaluated on the untouched original test set.
+
+The clean Covertype book baseline dataset preparation must be completed first.
+
+```bash
+"$PY" experiments/python/uncertainty/calibrate_covertype_task_a.py
+"$PY" experiments/analysis/uncertainty/plot_task_a_calibration.py
+```
+
+The retained `experiments/analysis/results/covtype/calibration_task_a/covtype_calibrated_comparison.csv` contains 20 rows (five seeds, two model variants and two calibration conditions). Metrics include accuracy, ROC AUC, Brier score and ECE. Calibration does not guarantee improved probability quality.
+
+Classifier probability calibration is not applicable to California Housing regression; its predictive uncertainty is evaluated using quantile prediction intervals.
+
+## Integration and reproduction validation
+
+Both datasets use fixed seeds 42–46. The integrated pipeline uses eight training threads and CPU execution. Direct Python dependencies are pinned, but the complete transitive environment and compiler versions are not locked.
+
+A fresh local repository clone on Windows was used to verify environment installation, clean C++ compilation and selected experiment stages:
+
+| Test | Scope |
+|---|---|
+| Smoke test | Two models per dataset, seed 42 |
+| Housing uncertainty | 45 quantile models, seed 42 |
+| Original robustness | 15 models per dataset, 10% label noise, seed 42 |
+| Clean book baseline | Full 18-configuration grid per dataset, seed 42, including ranking and refitting |
+| Book baseline robustness | Two final configurations per dataset, 10% label noise, seed 42 |
+| Task A probability calibration | Both Covertype variants, seed 42 |
+| Pareto and ablation | Regeneration from retained aggregate results for both datasets |
+
+The selected seed-42 uncertainty, robustness, book baseline and calibration result tables matched the original numerical results exactly. This does not establish byte-identical model files or cross-platform equivalence. The original tracked analysis artifacts were restored after regeneration testing.
+
+The complete five-seed pipeline has not been rerun end to end in a fresh clone. The full analysis-only mode, all Covertype Task C model-dependent analyses in a fresh clone, and a fresh Linux/WSL build remain unverified. A dry run checks command construction, not successful execution of every command.
+
+Training caches use model files and completion logs rather than comprehensive input hashes. Reuse existing models only when data, parameters and implementation are unchanged. Generated datasets, model files and raw results are normally excluded from Git; retained aggregate results and figures support inspection without full retraining.
+
+See [COMPUTE_REPORT.md](../COMPUTE_REPORT.md) for the compute measurements and validation details.

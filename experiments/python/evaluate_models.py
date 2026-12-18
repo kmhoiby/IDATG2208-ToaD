@@ -8,6 +8,7 @@ import re
 import argparse
 import lightgbm as lgb
 from sklearn.metrics import accuracy_score, roc_auc_score, mean_squared_error, r2_score
+from sklearn.datasets import load_svmlight_file
 
 def GetValueFromOut(filename, key):
     input = open(filename, "r")
@@ -18,6 +19,11 @@ def GetValueFromOut(filename, key):
     return ret
 
 def GetValueFromOutBits(filename):
+    """Estimate compact ToaD model storage in bits from the training log.
+
+    The estimate combines the reported storage components and does not
+    represent measured runtime memory consumption.
+    """
     key1_pattern = r'Bits Bool Thresholds:\s*(\d+)'
     key2_pattern = r'Bits float thresholds:\s*(\d+)'
     key3_pattern = r'Bits References inside Trees:\s*(\d+)'
@@ -57,6 +63,10 @@ def GetValueFromOutBits(filename):
     return sum(values)
 
 def GetValueFromTXT(filename, key, sum_up=False):
+    """Extract a stored parameter or statistic from a LightGBM model file.
+
+    When sum_up is enabled, aggregate matching values across the model file.
+    """
     input = open(filename, "r")
     ret = 0.0
     for line in input.readlines():
@@ -75,11 +85,36 @@ def GetValueFromTXT(filename, key, sum_up=False):
     return ret
 
 def calcAccuracy(model_path, data_path, classes=1, label_column=None):
+    """Evaluate a trained model using dataset-specific prediction metrics.
+
+    Regression models are evaluated using RMSE and R², while binary
+    classification models are evaluated using accuracy and ROC AUC.
+    """
     # Fix the path automatically if it does not exist.
     if not os.path.exists(data_path):
         if os.path.exists(os.path.join('experiments', data_path)):
             data_path = os.path.join('experiments', data_path)
     model = lgb.Booster(model_file=model_path)
+
+    # Preserve the one-based LIBSVM indices used during training.
+    # The unused column at index zero must be retained for prediction.
+    # Explicitly specify the model's feature count to preserve dimensions
+    # even when the test data contains no entries for the final feature.
+    if classes == 1 and not data_path.endswith('.csv'):
+        X_test, y_true = load_svmlight_file(
+            data_path,
+            zero_based=True,
+            n_features=model.num_feature(),
+        )
+
+        y_pred = model.predict(X_test)
+
+        other = roc_auc_score(y_true, y_pred)
+        accuracy = accuracy_score(
+            y_true, (y_pred > 0.5).astype(int)
+        )
+
+        return accuracy, other
 
     if data_path.endswith('.csv'):
         df = pd.read_csv(data_path, header=None)
@@ -97,9 +132,15 @@ def calcAccuracy(model_path, data_path, classes=1, label_column=None):
     elif classes > 1:
         other = roc_auc_score(test_data.get_label(), y_pred, multi_class='ovo')
         accuracy = accuracy_score(test_data.get_label(), np.argmax(y_pred, axis=1))
+
     else:
-        other = roc_auc_score(test_data.get_label(), y_pred)
-        accuracy = accuracy_score(test_data.get_label(), (y_pred > 0.5).astype(int))
+        if data_path.endswith('.csv'):
+            y_true = test_data.get_label()
+
+        other = roc_auc_score(y_true, y_pred)
+        accuracy = accuracy_score(
+            y_true, (y_pred > 0.5).astype(int)
+        )
 
     return accuracy, other
 def extract_key(filename):

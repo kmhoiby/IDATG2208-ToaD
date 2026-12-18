@@ -61,60 +61,57 @@ def add_noise_features(X_train, X_test, n_noise, seed):
     return X_train_modified, X_test_modified
 
 
-def add_label_noise(y_train, noise_pct, seed):
-    """Corrupt a subset of training labels using Gaussian noise."""
 
-    # Use separate random generators for sample selection
-    # and noise generation to ensure reproducibility.
+def add_label_noise(y_train, noise_pct, seed, dataset):
+    """Corrupt training labels according to the dataset type."""
+
+    # Select the same samples for reproducible experiments.
     rng_indices = np.random.default_rng(
         np.random.SeedSequence([seed, 3])
     )
 
-    rng_noise = np.random.default_rng(
-        np.random.SeedSequence([seed, 4])
-    )
-
-    # Calculate the number of labels to corrupt.
-    # Round down to the nearest integer.
     n_samples = len(y_train)
+    n_corrupted = int(n_samples * noise_pct / 100)
 
-    n_corrupted = int(
-        n_samples * noise_pct / 100
-    )
-
-    # Generate a deterministic random ordering of training samples.
-    # This ensures that lower noise levels are nested within
-    # higher noise levels for the same seed.
     indices = rng_indices.permutation(n_samples)
-
     corrupted_indices = indices[:n_corrupted]
 
-    # Scale the Gaussian noise according to the standard
-    # deviation of the original training labels.
-    noise_std = np.std(y_train)
-
-    # Generate noise for all samples so that overlapping
-    # samples receive identical noise at different noise levels.
-    noise = rng_noise.normal(
-        loc=0.0,
-        scale=noise_std,
-        size=n_samples,
-    )
-
-    # Copy the original labels to avoid modifying them in place.
     y_corrupted = y_train.copy()
 
-    # Apply noise only to the selected training labels.
-    y_corrupted[corrupted_indices] += (
-        noise[corrupted_indices]
-    )
+    if dataset == "covtype":
+        # Flip binary class labels (0 <-> 1).
+        if not np.isin(y_train, [0, 1]).all():
+            raise ValueError("Covertype labels must be binary (0 or 1).")
 
-    # Report the corruption parameters for verification.
+        y_corrupted[corrupted_indices] = (
+            1 - y_corrupted[corrupted_indices]
+        )
+
+    elif dataset == "california_housing":
+        # Preserve the original Gaussian label noise method.
+        rng_noise = np.random.default_rng(
+            np.random.SeedSequence([seed, 4])
+        )
+
+        noise_std = np.std(y_train)
+
+        noise = rng_noise.normal(
+            loc=0.0,
+            scale=noise_std,
+            size=n_samples,
+        )
+
+        y_corrupted[corrupted_indices] += noise[corrupted_indices]
+
+        print("Noise standard deviation:", noise_std)
+
+    else:
+        raise ValueError(f"Unsupported dataset: {dataset}")
+
     print("Corrupted labels:", n_corrupted)
 
-    print("Noise standard deviation:", noise_std)
-
     return y_corrupted
+
 
 
 def create_training_subset(X_train, y_train, train_pct, seed):
@@ -269,6 +266,71 @@ def create_distribution_shift(
     )
 
 
+def create_covtype_distribution_shift(
+    X_train, X_test, y_train, y_test, mode, seed
+):
+    """Create a wilderness-area distribution shift for Covertype."""
+
+    # Covertype wilderness indicators are columns 10-13.
+    train_area_1 = X_train[:, 10] == 1
+    test_area_3 = X_test[:, 12] == 1
+
+    if mode == "control":
+        # Sample training observations from all wilderness areas.
+        eligible_indices = np.arange(len(y_train))
+
+    elif mode == "shift":
+        # Train exclusively on wilderness area 1.
+        eligible_indices = np.flatnonzero(train_area_1)
+
+    else:
+        raise ValueError(f"Unsupported mode: {mode}")
+
+    train_size = 7000
+
+    if len(eligible_indices) < train_size:
+        raise ValueError("Not enough training observations.")
+
+    # Use the same seed and sample size for both scenarios.
+    rng = np.random.default_rng(
+        np.random.SeedSequence([seed, 6])
+    )
+
+    train_indices = np.sort(
+        rng.choice(eligible_indices, size=train_size, replace=False)
+    )
+
+    test_indices = np.flatnonzero(test_area_3)
+
+    if len(test_indices) == 0:
+        raise ValueError("Wilderness area 3 has no test samples.")
+
+    X_train_modified = X_train[train_indices]
+    y_train_modified = y_train[train_indices]
+
+    X_test_modified = X_test[test_indices]
+    y_test_modified = y_test[test_indices]
+
+    print("Covertype distribution shift")
+    print("Mode:", mode)
+    print("Training samples:", len(y_train_modified))
+    print("Test samples:", len(y_test_modified))
+    print(
+        "Training class distribution:",
+        np.unique(y_train_modified, return_counts=True)
+    )
+    print(
+        "Test class distribution:",
+        np.unique(y_test_modified, return_counts=True)
+    )
+
+    return (
+        X_train_modified,
+        X_test_modified,
+        y_train_modified,
+        y_test_modified,
+    )
+
 
 def save_data(
     X_train,
@@ -319,7 +381,7 @@ if __name__ == "__main__":
 
     parser.add_argument(
         "--dataset",
-        choices=["california_housing"],
+        choices=["california_housing", "covtype"],
         required=True,
     )
 
@@ -411,6 +473,7 @@ if __name__ == "__main__":
             y_train,
             args.noise_pct,
             args.seed,
+            args.dataset,
         )
 
         scenario = f"label_noise_{args.noise_pct}"
@@ -428,14 +491,21 @@ if __name__ == "__main__":
 
         scenario = f"training_subset_{args.train_pct}"
 
+
     elif args.experiment == "distribution_shift":
+
+        # Select the distribution shift method for each dataset.
+        if args.dataset == "covtype":
+            shift_function = create_covtype_distribution_shift
+        else:
+            shift_function = create_distribution_shift
 
         (
             X_train_modified,
             X_test_modified,
             y_train_modified,
             y_test_modified,
-        ) = create_distribution_shift(
+        ) = shift_function(
             X_train,
             X_test,
             y_train,
@@ -445,6 +515,7 @@ if __name__ == "__main__":
         )
 
         scenario = f"distribution_shift_{args.shift_mode}"
+
 
     # Save the modified dataset in a separate scenario directory
     # to avoid overwriting the original training and test data.

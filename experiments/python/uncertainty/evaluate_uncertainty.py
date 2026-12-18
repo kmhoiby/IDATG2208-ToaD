@@ -292,7 +292,9 @@ def evaluate_configuration(
     median = quantile_results["q50"]["predictions"]
     upper = quantile_results["q95"]["predictions"]
 
-    # Detect quantile crossing without modifying predictions.
+    # Retain the original quantile predictions rather than sorting them.
+    # Crossed bounds are counted as invalid and uncovered intervals,
+    # ensuring that post-processing does not conceal model failures.
     bound_crossing = lower > upper
 
     quantile_crossing = (
@@ -336,6 +338,8 @@ def evaluate_configuration(
     )
 
     # Calculate memory for the interval and all three models.
+    # The prediction interval requires the lower and upper quantile models.
+    # Include the median model only when reporting total model storage.
     interval_memory = (
         quantile_results["q05"]["memory_bits"]
         + quantile_results["q95"]["memory_bits"]
