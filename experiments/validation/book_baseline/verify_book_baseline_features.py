@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation of selected features and feature subset
+# consistency.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 from pathlib import Path

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with generation of controlled feature noise, label noise,
+# training subsets and distribution shifts.
+# See the AI declaration in the report appendix.
+
 
 import argparse
 from pathlib import Path

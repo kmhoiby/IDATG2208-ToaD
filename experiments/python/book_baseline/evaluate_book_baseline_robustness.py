@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with evaluation of textbook-based models trained on perturbed
+# datasets.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 import re

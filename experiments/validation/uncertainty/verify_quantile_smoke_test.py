@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with functional validation of quantile models, losses and memory
+# estimates.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 import re
 

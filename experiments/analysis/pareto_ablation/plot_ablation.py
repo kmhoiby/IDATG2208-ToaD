@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of matched feature and threshold penalty
+# ablation effects.
+# See the AI declaration in the report appendix.
+
 
 """Visualize matched ablation effects with confidence intervals."""
 

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with model structure traversal and analysis of feature and
+# threshold concentration.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import lightgbm as lgb

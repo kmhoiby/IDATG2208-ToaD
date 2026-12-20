@@ -1,5 +1,10 @@
 
 #!/usr/bin/env bash
+# AI assistance (ChatGPT):
+# Assisted with automation of feature ranking and selection across
+# robustness scenarios.
+# See the AI declaration in the report appendix.
+
 
 set -e
 

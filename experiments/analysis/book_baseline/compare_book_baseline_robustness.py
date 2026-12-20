@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with robustness comparisons and evaluation under different memory
+# budgets.
+# See the AI declaration in the report appendix.
+
 from itertools import product
 from pathlib import Path
 

@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# AI assistance (ChatGPT):
+# Assisted with automation of quantile model training across experimental
+# configurations.
+# See the AI declaration in the report appendix.
+
 
 set -e
 

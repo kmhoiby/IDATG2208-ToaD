@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation of model parameters, early stopping, validation
+# performance and memory estimates.
+# See the AI declaration in the report appendix.
+
 import re
 from pathlib import Path
 

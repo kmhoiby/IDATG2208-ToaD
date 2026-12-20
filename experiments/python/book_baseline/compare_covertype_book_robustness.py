@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with aggregation and comparison of robustness results across
+# model families.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

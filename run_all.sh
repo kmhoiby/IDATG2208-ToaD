@@ -3,6 +3,11 @@
 # Reproduce the IDATG2208 ToaD portfolio experiments.
 # Run from any working directory.
 
+# AI assistance:
+# ChatGPT assisted with the design, implementation, and
+# validation of the unified experiment reproduction pipeline.
+# See the report appendix for details.
+
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

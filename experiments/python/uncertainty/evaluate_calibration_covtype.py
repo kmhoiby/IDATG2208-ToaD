@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with evaluation of predicted probabilities and probability
+# calibration metrics.
+# See the AI declaration in the report appendix.
+
 
 from pathlib import Path
 import warnings

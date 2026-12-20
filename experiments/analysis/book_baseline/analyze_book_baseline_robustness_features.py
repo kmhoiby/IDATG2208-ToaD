@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with analysis of selected features and feature selection under
+# perturbations.
+# See the AI declaration in the report appendix.
+
 import json
 from pathlib import Path
 

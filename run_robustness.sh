@@ -1,5 +1,10 @@
 
 #!/bin/bash
+# AI assistance (ChatGPT):
+# Assisted with automation of robustness scenarios, model training and
+# evaluation.
+# See the AI declaration in the report appendix.
+
 
 # Run from the repository root.
 # Usage:

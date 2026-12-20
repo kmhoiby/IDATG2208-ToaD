@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with implementation of post-hoc probability calibration and
+# evaluation on independent test data.
+# See the AI declaration in the report appendix.
+
 from sklearn.base import BaseEstimator, ClassifierMixin
 from pathlib import Path
 import subprocess

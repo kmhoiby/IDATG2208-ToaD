@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with model configuration validation, predictive performance
+# evaluation and memory estimation.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 import re

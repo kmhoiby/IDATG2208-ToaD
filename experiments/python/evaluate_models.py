@@ -10,6 +10,11 @@ import lightgbm as lgb
 from sklearn.metrics import accuracy_score, roc_auc_score, mean_squared_error, r2_score
 from sklearn.datasets import load_svmlight_file
 
+# AI assistance:
+# ChatGPT was used to assist with implementation, debugging,
+# and documentation of the model evaluation and memory
+# estimation procedures. See the report appendix for details.
+
 def GetValueFromOut(filename, key):
     input = open(filename, "r")
     ret = 0.0

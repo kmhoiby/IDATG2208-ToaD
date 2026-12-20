@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with feature ranking using model gain and construction of
+# selected feature subsets.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 from pathlib import Path

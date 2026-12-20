@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with comparison of textbook-based compression with LightGBM and
+# ToaD.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import numpy as np

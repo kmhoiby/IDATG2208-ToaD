@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation of dataset partitions and preservation of
+# original test data.
+# See the AI declaration in the report appendix.
+
 import argparse
 import hashlib
 from pathlib import Path

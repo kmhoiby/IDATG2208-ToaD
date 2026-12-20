@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation of feature ranking, selected feature subsets and
+# reference models.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 import re

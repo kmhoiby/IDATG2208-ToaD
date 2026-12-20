@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation and aggregation of baseline results across
+# datasets and seeds.
+# See the AI declaration in the report appendix.
+
 import numpy as np
 from pathlib import Path
 from itertools import product

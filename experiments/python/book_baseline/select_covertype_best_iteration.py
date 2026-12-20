@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with selection and validation of the best iteration using
+# validation log loss.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 import re

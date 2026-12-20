@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with adaptive feature ranking and selection under robustness
+# scenarios.
+# See the AI declaration in the report appendix.
+
 import argparse
 import json
 from pathlib import Path

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of memory-performance comparisons between
+# LightGBM, ToaD and the textbook-based baseline.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

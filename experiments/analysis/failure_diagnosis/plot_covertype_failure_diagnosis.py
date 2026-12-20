@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of structural concentration and feature
+# perturbation results.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of predictive performance, memory estimates
+# and robustness trade-offs.
+# See the AI declaration in the report appendix.
+
 
 from pathlib import Path
 
