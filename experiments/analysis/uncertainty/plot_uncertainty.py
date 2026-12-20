@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of prediction interval coverage, width and
+# memory trade-offs.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

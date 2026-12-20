@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with controlled feature perturbation and evaluation of
+# classification model sensitivity.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import lightgbm as lgb

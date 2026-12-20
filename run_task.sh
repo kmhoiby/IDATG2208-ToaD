@@ -1,4 +1,9 @@
 #!/bin/bash
+# AI assistance (ChatGPT):
+# Assisted with cross-platform experiment execution, training automation and
+# resuming completed runs.
+# See the AI declaration in the report appendix.
+
 
 # Usage: bash run_task.sh <lightgbm_binary> <dataset> [start] [step] [seed]
 # Supported datasets: california_housing and covtype.

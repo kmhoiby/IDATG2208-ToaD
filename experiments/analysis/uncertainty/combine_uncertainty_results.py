@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation and aggregation of quantile regression results
+# across seeds.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import numpy as np

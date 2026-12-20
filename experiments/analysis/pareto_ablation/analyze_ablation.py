@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with matched penalty comparisons, interaction effects and
+# aggregation across seeds.
+# See the AI declaration in the report appendix.
+
 
 """Analyze matched feature and threshold penalty ablations."""
 

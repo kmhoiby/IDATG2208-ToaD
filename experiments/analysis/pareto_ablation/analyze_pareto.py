@@ -1,6 +1,11 @@
 
 """Calculate confidence intervals and Pareto fronts across five seeds."""
 
+# AI assistance:
+# ChatGPT assisted with the implementation and review of
+# Pareto-front identification and result aggregation.
+# See the report appendix for details.
+
 import argparse
 from pathlib import Path
 

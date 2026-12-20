@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with preparation of training and validation partitions for
+# robustness scenarios.
+# See the AI declaration in the report appendix.
+
 import argparse
 from pathlib import Path
 

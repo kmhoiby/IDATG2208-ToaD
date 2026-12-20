@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation of prediction intervals and quantile evaluation
+# metrics.
+# See the AI declaration in the report appendix.
+
 import lightgbm as lgb
 import numpy as np
 from sklearn.datasets import load_svmlight_file

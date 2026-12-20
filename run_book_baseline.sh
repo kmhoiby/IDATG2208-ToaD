@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# AI assistance (ChatGPT):
+# Assisted with two-stage training, feature selection and early stopping.
+# See the AI declaration in the report appendix.
+
 
 set -e
 

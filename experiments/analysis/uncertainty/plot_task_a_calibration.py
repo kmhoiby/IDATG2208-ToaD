@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with aggregation and visualisation of calibration results across
+# seeds.
+# See the AI declaration in the report appendix.
+
 
 from pathlib import Path
 

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation, aggregation and comparison against matched
+# reference configurations.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import numpy as np

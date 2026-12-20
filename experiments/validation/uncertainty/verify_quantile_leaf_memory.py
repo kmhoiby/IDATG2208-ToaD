@@ -1,3 +1,7 @@
+# AI assistance (ChatGPT):
+# Assisted with diagnostic validation of quantile model memory estimates.
+# See the AI declaration in the report appendix.
+
 import re
 from pathlib import Path
 

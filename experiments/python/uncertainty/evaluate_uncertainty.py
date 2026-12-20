@@ -8,6 +8,10 @@ import pandas as pd
 from sklearn.datasets import load_svmlight_file
 from sklearn.metrics import mean_pinball_loss
 
+# AI assistance (ChatGPT):
+# Assisted with quantile model evaluation, prediction interval
+# metrics and model storage estimation.
+# See the AI declaration in the report appendix.
 
 ROOT = Path(__file__).resolve().parents[2]
 

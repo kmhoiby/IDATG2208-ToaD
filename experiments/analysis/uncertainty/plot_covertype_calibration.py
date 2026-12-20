@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of probability calibration and reliability
+# diagrams.
+# See the AI declaration in the report appendix.
+
 
 from pathlib import Path
 import matplotlib.pyplot as plt

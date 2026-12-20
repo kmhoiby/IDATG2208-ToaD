@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with comparison of predictive performance and estimated model
+# storage across penalty configurations.
+# See the AI declaration in the report appendix.
+
 
 from pathlib import Path
 import pandas as pd

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with evaluation of classification performance and estimated model
+# storage under perturbations.
+# See the AI declaration in the report appendix.
+
 
 import argparse
 import json

@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of memory-performance trade-offs, shrinkage
+# and feature selection.
+# See the AI declaration in the report appendix.
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt

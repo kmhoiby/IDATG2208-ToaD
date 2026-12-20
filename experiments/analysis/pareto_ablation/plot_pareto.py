@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with visualisation of Pareto fronts and memory-performance trade-
+# offs.
+# See the AI declaration in the report appendix.
+
 
 """Visualize model performance and memory Pareto fronts."""
 

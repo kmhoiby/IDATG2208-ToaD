@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# AI assistance (ChatGPT):
+# Assisted with automation of robustness experiments across scenarios and
+# seeds.
+# See the AI declaration in the report appendix.
+
 
 set -e
 

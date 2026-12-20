@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# AI assistance (ChatGPT):
+# Assisted with automation of textbook-based baseline training and
+# evaluation under robustness scenarios.
+# See the AI declaration in the report appendix.
+
 
 set -euo pipefail
 

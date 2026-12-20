@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with validation and aggregation of textbook-based baseline
+# results across seeds.
+# See the AI declaration in the report appendix.
+
 from itertools import product
 from pathlib import Path
 

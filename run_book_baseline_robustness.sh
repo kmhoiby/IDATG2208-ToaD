@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# AI assistance (ChatGPT):
+# Assisted with training and evaluation of textbook-based baseline models
+# under perturbations.
+# See the AI declaration in the report appendix.
+
 
 set -e
 

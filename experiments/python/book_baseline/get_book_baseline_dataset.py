@@ -1,3 +1,8 @@
+# AI assistance (ChatGPT):
+# Assisted with preparation of independent training, validation and test
+# partitions.
+# See the AI declaration in the report appendix.
+
 import argparse
 import shutil
 from pathlib import Path
